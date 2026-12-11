@@ -80,6 +80,20 @@ test("shows help and rejects conflicting import destinations", async () => {
   expect(runLark).not.toHaveBeenCalled();
 });
 
+test.each([
+  "--version",
+  "-V",
+])("shows the package version with %s", async (flag) => {
+  const packageJson = JSON.parse(
+    await readFile(new URL("../../package.json", import.meta.url), "utf8"),
+  ) as { version: string };
+
+  expect(await runCli([flag], dependencies)).toBe(0);
+  expect(stdout).toHaveBeenCalledExactlyOnceWith(`${packageJson.version}\n`);
+  expect(stderr).not.toHaveBeenCalled();
+  expect(runLark).not.toHaveBeenCalled();
+});
+
 test("uses the signed-in author for native sticky notes", async () => {
   await writeScene([element("note", "stickynote")]);
   runLark.mockImplementation(async (args, data) => {
@@ -131,15 +145,6 @@ test("creates and imports a document board with stable retry tokens", async () =
   ]) {
     runLark.mockImplementation(async (args, data) => {
       if (args[0] === "api") {
-        expect(args.slice(0, 3)).toEqual([
-          "api",
-          "POST",
-          "/open-apis/docx/v1/documents/docxTest/blocks/docxTest/children",
-        ]);
-        expect(JSON.parse(option(args, "--data"))).toEqual({
-          index: -1,
-          children: [{ block_type: 43, board: {} }],
-        });
         creationTokens.push(JSON.parse(option(args, "--params")).client_token);
         return success({
           children: [
@@ -152,7 +157,6 @@ test("creates and imports a document board with stable retry tokens", async () =
         });
       }
       if (args[0] === "docs") {
-        expect(option(args, "--parent-node")).toBe("wbcnTest");
         return success({ file_token: mediaToken });
       }
       expect(option(args, "--whiteboard-token")).toBe("wbcnTest");
@@ -184,6 +188,32 @@ test("creates and imports a document board with stable retry tokens", async () =
     "api",
     "docs",
     "whiteboard",
+  ]);
+  const creationCalls = runLark.mock.calls.filter(
+    ([args]) => args[0] === "api",
+  );
+  expect(creationCalls.map(([args]) => args.slice(0, 3))).toEqual(
+    Array.from({ length: 2 }, () => [
+      "api",
+      "POST",
+      "/open-apis/docx/v1/documents/docxTest/blocks/docxTest/children",
+    ]),
+  );
+  expect(
+    creationCalls.map(([args]) => JSON.parse(option(args, "--data"))),
+  ).toEqual(
+    Array.from({ length: 2 }, () => ({
+      index: -1,
+      children: [{ block_type: 43, board: {} }],
+    })),
+  );
+  expect(
+    runLark.mock.calls
+      .filter(([args]) => args[0] === "docs")
+      .map(([args]) => option(args, "--parent-node")),
+  ).toEqual([
+    "wbcnTest",
+    "wbcnTest",
   ]);
   for (const [
     first,
@@ -238,11 +268,6 @@ test("writes to an anchored whiteboard without creating another block", async ()
   await writeScene([element("a", "rectangle")]);
   runLark.mockImplementation(async (args) => {
     if (args[0] === "api") {
-      expect(args.slice(0, 3)).toEqual([
-        "api",
-        "GET",
-        "/open-apis/docx/v1/documents/docxTest/blocks/doxcnTest",
-      ]);
       return success({
         block: {
           block_id: "doxcnTest",
@@ -273,6 +298,11 @@ test("writes to an anchored whiteboard without creating another block", async ()
       "+update",
     ],
   ]);
+  expect(runLark.mock.calls[0]?.[0].slice(0, 3)).toEqual([
+    "api",
+    "GET",
+    "/open-apis/docx/v1/documents/docxTest/blocks/doxcnTest",
+  ]);
 });
 
 test("uploads a scene's native image and removes the staged file", async () => {
@@ -283,11 +313,11 @@ test("uploads a scene's native image and removes the staged file", async () => {
     },
   );
   let stagedFile = "";
+  let stagedContents: Buffer | undefined;
   runLark.mockImplementation(async (args, data) => {
     if (args[0] === "docs") {
       stagedFile = option(args, "--file");
-      expect(isAbsolute(stagedFile)).toBe(false);
-      expect(await readFile(stagedFile)).toEqual(pixels);
+      stagedContents = await readFile(stagedFile);
       return success({ file_token: "assetToken" });
     }
     expect(JSON.parse(data!)).toMatchObject({
@@ -314,6 +344,8 @@ test("uploads a scene's native image and removes the staged file", async () => {
       "+update",
     ],
   ]);
+  expect(isAbsolute(stagedFile)).toBe(false);
+  expect(stagedContents).toEqual(pixels);
   await expect(readFile(stagedFile)).rejects.toMatchObject({ code: "ENOENT" });
 });
 

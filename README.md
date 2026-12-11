@@ -18,6 +18,8 @@ pnpm build
 
 ## 使用
 
+运行 `node dist/index.js --version` 查看版本。
+
 传入 Docx 或 Wiki 文档链接，工具会先验证并转换场景，再新建画板。终端会输出画板直达链接，标准输出为提交给飞书的节点 JSON。
 
 ```sh

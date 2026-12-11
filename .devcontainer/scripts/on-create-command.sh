@@ -2,7 +2,12 @@
 
 set -euo pipefail
 
-. "$(cd "$(dirname "$0")" && pwd)/library_scripts.sh"
+load_library() {
+  local script_dir
+  script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+  # shellcheck source=library_scripts.sh
+  . "${script_dir}/library_scripts.sh"
+}
 
 ensure_node_env() {
   require_command pnpm
@@ -17,6 +22,7 @@ ensure_node_env() {
 }
 
 main() {
+  load_library
   ensure_node_env
 }
 

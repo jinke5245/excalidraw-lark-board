@@ -1,21 +1,26 @@
 {
-  "name": "@jinke5245/excalidraw-to-lark-board",
+  "name": "@jinke5245/lark-excalidraw",
   "version": "0.0.0",
   "type": "module",
   "engines": {
     "node": ">=22.12.0"
   },
   "files": [
-    "dist"
+    "dist",
+    "README.md",
+    "LICENSE.md"
   ],
-  "dependencies": {
-    "commander": "^15.1.0"
+  "bin": {
+    "lark-excalidraw": "dist/index.mjs"
+  },
+  "publishConfig": {
+    "registry": "https://npm.pkg.github.com"
   },
   "devDependencies": {
-    "@commitlint/cli": "^21.2.4",
-    "@commitlint/config-conventional": "^21.2.4",
+    "@commitlint/cli": "^21.3.0",
+    "@commitlint/config-conventional": "^21.3.0",
     "@eslint/js": "^10.0.1",
-    "@eslint/json": "^2.1.1",
+    "@eslint/json": "^2.1.2",
     "@eslint/markdown": "^9.0.0",
     "@eslint/shell": "^0.1.2",
     "@semantic-release/changelog": "^7.0.0",
@@ -24,49 +29,51 @@
     "@semantic-release/git": "^11.0.1",
     "@semantic-release/github": "^12.0.11",
     "@semantic-release/release-notes-generator": "^14.1.1",
-    "@types/node": "^22.20.5",
-    "@vitest/coverage-v8": "^5.1.1",
+    "@types/node": "^26.6.11",
+    "@vitest/coverage-v8": "^5.1.2",
+    "@vitest/eslint-plugin": "^1.6.28",
     "bun": "^1.4.5",
     "clean-package": "^2.2.0",
-    "eslint": "^10.15.0",
-    "eslint-config-prettier": "^10.1.8",
+    "commander": "^15.1.0",
+    "eslint": "^10.16.0",
+    "eslint-config-prettier": "^10.2.0",
     "eslint-plugin-json-schema-validator": "^6.3.2",
-    "eslint-plugin-yml": "^3.10.0",
-    "globals": "^17.14.0",
+    "eslint-plugin-yml": "^3.10.1",
+    "globals": "^17.15.0",
     "husky": "^9.1.7",
     "jiti": "^2.7.0",
-    "lint-staged": "^17.6.2",
+    "lint-staged": "^17.7.0",
     "npm-run-all": "^4.1.5",
-    "prettier": "^3.10.1",
+    "prettier": "^3.10.2",
     "prettier-plugin-multiline-arrays": "^4.1.11",
     "prettier-plugin-sh": "^0.20.2",
     "semantic-release": "^25.0.9",
+    "tsdown": "^0.23.9",
     "tsx": "^4.23.15",
     "typescript": "^6.0.3",
-    "typescript-eslint": "^8.73.0",
+    "typescript-eslint": "^8.75.0",
     "vite": "^6.4.6",
-    "vitest": "^5.1.1"
+    "vitest": "^5.1.2"
   },
   "scripts": {
     "prepare": "run-s prepare:*",
-    "prepare:husky": "node scripts/git/prepare-husky.mjs",
+    "prepare:husky": "node scripts/prepare-husky.mjs",
     "typecheck": "tsc --noEmit",
     "check": "run-s typecheck format:check lint",
     "lint": "run-s --continue-on-error lint:*",
     "lint:eslint": "eslint .",
     "format": "prettier --write .",
-    "format:check": "prettier --check .",
-    "build": "tsc -p tsconfig.build.json",
+    "format:check": "prettier --check . --log-level warn",
+    "build": "tsdown",
+    "dev": "tsx src/index.ts",
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
+    "release": "semantic-release",
     "prepack": "run-s prepack:*",
     "prepack:build": "pnpm run build",
     "prepack:clean-package": "clean-package",
     "postpack": "run-s postpack:*",
     "postpack:clean-package": "clean-package restore"
   },
-  "publishConfig": {
-    "registry": "https://npm.pkg.github.com"
-  },
-  "packageManager": "pnpm@12.23.0+sha512.02da94ffaf133f46074322afe552f90d40b5f71ae259aefbccdacc5085b1d617e98d65e0131f5748b9b67445978ee5055d7d59a473f1eef0d504854fefcd5975"
+  "packageManager": "pnpm@12.29.0+sha512.deae9ae2928a517c74b622f46829a861265c024d8a26f0900d551a894f026951b8c3a8bfa09cccda152d354adae29fdea33667f67ad6b19c079450a5239a2871"
 }

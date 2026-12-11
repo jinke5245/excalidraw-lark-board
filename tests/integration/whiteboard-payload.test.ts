@@ -83,24 +83,23 @@ test.each(cases)(
       elements: { type: string }[];
       files: Record<string, { dataURL: string }>;
     };
-    if (elementType) {
-      expect(scene.elements.map((element) => element.type)).toContain(
-        elementType,
-      );
-    }
+    expect(scene.elements.map((element) => element.type)).toEqual(
+      expect.arrayContaining(elementType ? [elementType] : []),
+    );
     const expected: unknown = JSON.parse(
       await readFile(new URL(`${name}.nodes.json`, fixtures), "utf8"),
     );
+    const embedded = nativeImage ? Object.values(scene.files) : [];
+    expect(embedded).toHaveLength(nativeImage ? 1 : 0);
     let imageToUpload: Buffer | undefined;
     if (nativeImage) {
-      const embedded = Object.values(scene.files);
-      expect(embedded).toHaveLength(1);
       const encoded = embedded[0]?.dataURL.split(",")[1];
       assert(encoded, "Expected base64 data for the fixture's native image");
       imageToUpload = Buffer.from(encoded, "base64");
     }
 
-    const requests: string[] = [];
+    const uploads: Buffer[] = [];
+    const requests: { args: string[]; input: string }[] = [];
     const diagnostics: string[] = [];
     const runLark: RunLark = async (args, input) => {
       const [
@@ -119,15 +118,11 @@ test.each(cases)(
         const fileOption = args.indexOf("--file");
         const filename = args[fileOption + 1];
         assert(fileOption >= 0 && filename, "Expected a file to upload");
-        expect(await readFile(filename)).toEqual(imageToUpload);
-        imageToUpload = undefined;
+        uploads.push(await readFile(filename));
         return success({ file_token: "fixture-native-image" });
       }
       if (service === "whiteboard" && action === "+update" && input) {
-        expect(args[args.indexOf("--source") + 1]).toBe("-");
-        expect(args[args.indexOf("--input_format") + 1]).toBe("raw");
-        expect(args[args.indexOf("--whiteboard-token") + 1]).toBe(board);
-        requests.push(input);
+        requests.push({ args, input });
         return success({});
       }
       throw new Error(`Unexpected Lark CLI command: ${args.join(" ")}`);
@@ -148,11 +143,24 @@ test.each(cases)(
       },
     );
 
-    expect(exitCode, diagnostics.join("")).toBe(0);
+    assert.strictEqual(exitCode, 0, diagnostics.join(""));
     expect(
       diagnostics.filter((message) => message.startsWith("Warning:")),
     ).toEqual(warnings);
-    expect(imageToUpload).toBeUndefined();
-    expect(requests.map((request) => JSON.parse(request))).toEqual([expected]);
+    expect(uploads).toEqual(imageToUpload ? [imageToUpload] : []);
+    expect(
+      requests.map(({ args }) => [
+        args[args.indexOf("--source") + 1],
+        args[args.indexOf("--input_format") + 1],
+        args[args.indexOf("--whiteboard-token") + 1],
+      ]),
+    ).toEqual([
+      [
+        "-",
+        "raw",
+        board,
+      ],
+    ]);
+    expect(requests.map(({ input }) => JSON.parse(input))).toEqual([expected]);
   },
 );

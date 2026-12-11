@@ -11,7 +11,7 @@ describe("resolveTarget", () => {
     const run = vi.fn();
 
     for (const host of [
-      "li.feishu.cn",
+      "my.feishu.cn",
       "org.sg.larksuite.com",
       "org.larkoffice.com",
     ]) {
@@ -23,7 +23,7 @@ describe("resolveTarget", () => {
     }
 
     await expect(
-      resolveTarget("HTTPS://LI.FEISHU.CN:443/docx/Doc1/", run),
+      resolveTarget("HTTPS://my.feishu.cn:443/docx/Doc1/", run),
     ).resolves.toEqual({
       documentId: "Doc1",
     });
@@ -37,7 +37,7 @@ describe("resolveTarget", () => {
     const run = vi.fn().mockResolvedValue(envelope({ theme: "default" }));
 
     await expect(
-      resolveTarget(`https://li.feishu.cn/${resource}/Board1/`, run),
+      resolveTarget(`https://my.feishu.cn/${resource}/Board1/`, run),
     ).resolves.toEqual({
       boardToken: "Board1",
     });
@@ -51,7 +51,7 @@ describe("resolveTarget", () => {
   });
 
   it("requires successful verification of direct board links", async () => {
-    const url = "https://li.feishu.cn/board/Board1";
+    const url = "https://my.feishu.cn/board/Board1";
     const denied = vi.fn().mockRejectedValue(new Error("permission denied"));
     const missingTheme = vi.fn().mockResolvedValue(envelope({}));
 
@@ -75,7 +75,7 @@ describe("resolveTarget", () => {
     );
 
     await expect(
-      resolveTarget("https://li.feishu.cn/docx/Doc1#Block1", run),
+      resolveTarget("https://my.feishu.cn/docx/Doc1#Block1", run),
     ).resolves.toEqual({
       boardToken: "Board1",
     });
@@ -107,7 +107,7 @@ describe("resolveTarget", () => {
       );
 
     await expect(
-      resolveTarget("https://li.feishu.cn/wiki/Wiki1?from=copy#Block1", run),
+      resolveTarget("https://my.feishu.cn/wiki/Wiki1?from=copy#Block1", run),
     ).resolves.toEqual({ boardToken: "Board1" });
     expect(run.mock.calls.map(([args]) => args)).toEqual([
       [
@@ -139,7 +139,7 @@ describe("resolveTarget", () => {
       );
 
     await expect(
-      resolveTarget("https://li.feishu.cn/docx/Doc1#Text1", run),
+      resolveTarget("https://my.feishu.cn/docx/Doc1#Text1", run),
     ).resolves.toEqual({
       documentId: "Doc1",
     });
@@ -147,7 +147,7 @@ describe("resolveTarget", () => {
     run.mockClear();
 
     await expect(
-      resolveTarget("https://li.feishu.cn/docx/Doc1#share-Selection1", run),
+      resolveTarget("https://my.feishu.cn/docx/Doc1#share-Selection1", run),
     ).resolves.toEqual({ documentId: "Doc1" });
     expect(run).not.toHaveBeenCalled();
   });
@@ -160,12 +160,12 @@ describe("resolveTarget", () => {
     );
 
     await expect(
-      resolveTarget("https://li.feishu.cn/wiki/Wiki1", run),
+      resolveTarget("https://my.feishu.cn/wiki/Wiki1", run),
     ).rejects.toThrow("Docx");
   });
 
   it("rejects unknown or incomplete block anchors", async () => {
-    const url = "https://li.feishu.cn/docx/Doc1#Block1";
+    const url = "https://my.feishu.cn/docx/Doc1#Block1";
     const missing = vi
       .fn()
       .mockRejectedValue(new Error("block does not exist"));
@@ -193,7 +193,7 @@ describe("resolveTarget", () => {
       "\u0085",
       "\u202f",
     ]) {
-      const url = "https://li.feishu.cn/wiki/Wiki1?value=" + character;
+      const url = "https://my.feishu.cn/wiki/Wiki1?value=" + character;
       await expect(resolveTarget(url, run)).rejects.toThrow(
         "invalid whitespace or control character",
       );
@@ -201,29 +201,25 @@ describe("resolveTarget", () => {
     expect(run).not.toHaveBeenCalled();
   });
 
-  it("rejects invalid links before calling the CLI", async () => {
+  it.each([
+    "http://my.feishu.cn/docx/Doc1",
+    "https://my.feishu.cn.evil.example/docx/Doc1",
+    "https://notfeishu.cn/docx/Doc1",
+    "https://reader@my.feishu.cn/docx/Doc1",
+    "https://my.feishu.cn:8443/docx/Doc1",
+    "https://my.feishu.cn:0443/docx/Doc1",
+    "https://my.feishu.cn/base/Base1",
+    "https://my.feishu.cn/board/share/Share1",
+    "https://my.feishu.cn/docx/Doc1/extra",
+    "https://my.feishu.cn/docx/%2FDoc1",
+    "https://my.feishu.cn/docx/Doc1#invalid%2Fanchor",
+    "https://my.feishu.cn/board/Board1#invalid%2Fanchor",
+    "https://my.feishu.cn/extra/../docx/Doc1",
+    "https://my.feishu.cn\\docx\\Doc1",
+    "https://my.feishu.cn/docx/Doc1?query=\t",
+  ])("rejects invalid link %j before calling the CLI", async (url) => {
     const run = vi.fn();
-
-    for (const url of [
-      "http://li.feishu.cn/docx/Doc1",
-      "https://li.feishu.cn.evil.example/docx/Doc1",
-      "https://notfeishu.cn/docx/Doc1",
-      "https://reader@li.feishu.cn/docx/Doc1",
-      "https://li.feishu.cn:8443/docx/Doc1",
-      "https://li.feishu.cn:0443/docx/Doc1",
-      "https://li.feishu.cn/base/Base1",
-      "https://li.feishu.cn/board/share/Share1",
-      "https://li.feishu.cn/docx/Doc1/extra",
-      "https://li.feishu.cn/docx/%2FDoc1",
-      "https://li.feishu.cn/docx/Doc1#invalid%2Fanchor",
-      "https://li.feishu.cn/board/Board1#invalid%2Fanchor",
-      "https://li.feishu.cn/extra/../docx/Doc1",
-      "https://li.feishu.cn\\docx\\Doc1",
-      "https://li.feishu.cn/docx/Doc1?query=\t",
-    ]) {
-      await expect(resolveTarget(url, run), url).rejects.toThrow();
-    }
-
+    await expect(resolveTarget(url, run)).rejects.toThrow();
     expect(run).not.toHaveBeenCalled();
   });
 });

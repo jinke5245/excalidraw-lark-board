@@ -1,4 +1,5 @@
 import { Command, CommanderError } from "commander";
+import packageJson from "../../package.json" with { type: "json" };
 import { runLark } from "../lark/client.js";
 import {
   runImport,
@@ -23,7 +24,8 @@ export async function runCli(
 ): Promise<number> {
   let status = 0;
   const program = new Command()
-    .name("excalidraw-to-lark-board")
+    .name("lark-excalidraw")
+    .version(packageJson.version)
     .description("Convert an Excalidraw scene to Feishu whiteboard nodes.")
     .argument("<input>", "Excalidraw scene file")
     .argument(

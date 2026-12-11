@@ -1,3 +1,4 @@
+import type { ESLint } from "eslint";
 import { defineConfig, includeIgnoreFile } from "eslint/config";
 import globals from "globals";
 import js from "@eslint/js";
@@ -6,6 +7,7 @@ import shell from "@eslint/shell";
 import json from "@eslint/json";
 import yaml from "eslint-plugin-yml";
 import markdown from "@eslint/markdown";
+import vitest from "@vitest/eslint-plugin";
 import prettier from "eslint-config-prettier";
 import jsonschema from "eslint-plugin-json-schema-validator";
 
@@ -15,6 +17,7 @@ export default defineConfig([
     ignores: [
       ".agents/",
       "*-lock.*",
+      "*.lock",
       "CHANGELOG.md",
     ],
   },
@@ -26,6 +29,11 @@ export default defineConfig([
       ts.configs.recommended,
     ],
     languageOptions: { globals: globals.node },
+  },
+  {
+    files: ["**/*.{test,spec}.?(c|m)[jt]s?(x)"],
+    plugins: { vitest },
+    extends: ["vitest/recommended"],
   },
   {
     files: ["**/*.json"],
@@ -70,11 +78,8 @@ export default defineConfig([
     extends: ["markdown/recommended"],
   },
   {
-    files: [
-      "**/*.sh",
-      "**/*.bash",
-    ],
-    plugins: { shell },
+    files: ["**/*.{sh,bash}"],
+    plugins: { shell: shell as unknown as ESLint.Plugin },
     language: "shell/bash",
     extends: ["shell/recommended"],
   },
