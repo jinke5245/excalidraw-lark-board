@@ -1,0 +1,109 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://jinke5245.github.io/lark-excalidraw/schemas/lark/connector.schema.json",
+  "title": "Feishu Whiteboard connector Node",
+  "description": "Line or arrow connector supporting straight, polyline, curved, and right-angled routing, endpoint bindings, turning points, and text captions.",
+  "type": "object",
+  "allOf": [
+    {
+      "$ref": "./common.schema.json#/$defs/baseNode"
+    }
+  ],
+  "properties": {
+    "type": {
+      "const": "connector"
+    },
+    "connector": {
+      "type": "object",
+      "properties": {
+        "shape": {
+          "type": "string",
+          "enum": [
+            "straight",
+            "polyline",
+            "curve",
+            "right_angled_polyline"
+          ]
+        },
+        "start": {
+          "$ref": "#/$defs/port"
+        },
+        "end": {
+          "$ref": "#/$defs/port"
+        },
+        "start_object": {
+          "$ref": "./common.schema.json#/$defs/attachment",
+          "readOnly": true,
+          "description": "Legacy start attachment field returned by GET /nodes (also emitted alongside start.attached_object for compatibility)."
+        },
+        "end_object": {
+          "$ref": "./common.schema.json#/$defs/attachment",
+          "readOnly": true,
+          "description": "Legacy end attachment field returned by GET /nodes (also emitted alongside end.attached_object for compatibility)."
+        },
+        "specified_coordinate": {
+          "type": "boolean"
+        },
+        "turning_points": {
+          "type": "array",
+          "description": "Intermediate path vertices relative to the connector bounding box (x, y).",
+          "items": {
+            "$ref": "./common.schema.json#/$defs/coordinate"
+          }
+        },
+        "captions": {
+          "type": "object",
+          "properties": {
+            "data": {
+              "type": "array",
+              "items": {
+                "$ref": "./common.schema.json#/$defs/boardText"
+              }
+            }
+          },
+          "required": [
+            "data"
+          ]
+        },
+        "caption_position": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "caption_position_type": {
+          "type": "integer"
+        },
+        "caption_auto_direction": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "start",
+        "end"
+      ]
+    },
+    "style": {
+      "$ref": "./common.schema.json#/$defs/nodeStyle"
+    }
+  },
+  "required": [
+    "connector"
+  ],
+  "$defs": {
+    "port": {
+      "type": "object",
+      "description": "Connector endpoint with arrowhead style and either an attached_object binding or free canvas position.",
+      "properties": {
+        "arrow_style": {
+          "$ref": "./common.schema.json#/$defs/arrowStyle"
+        },
+        "attached_object": {
+          "$ref": "./common.schema.json#/$defs/attachment"
+        },
+        "position": {
+          "$ref": "./common.schema.json#/$defs/coordinate"
+        }
+      }
+    }
+  }
+}

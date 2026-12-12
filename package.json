@@ -1,6 +1,7 @@
 {
   "name": "@jinke5245/lark-excalidraw",
   "version": "0.0.0",
+  "license": "MIT",
   "type": "module",
   "engines": {
     "node": ">=22.12.0"
@@ -23,6 +24,8 @@
     "@eslint/json": "^2.1.2",
     "@eslint/markdown": "^9.0.0",
     "@eslint/shell": "^0.1.2",
+    "@excalidraw/element": "0.18.0-02fbf77",
+    "@larksuiteoapi/node-sdk": "^1.77.0",
     "@semantic-release/changelog": "^7.0.0",
     "@semantic-release/commit-analyzer": "^13.0.1",
     "@semantic-release/exec": "^7.1.0",
@@ -32,6 +35,7 @@
     "@types/node": "^26.6.11",
     "@vitest/coverage-v8": "^5.1.2",
     "@vitest/eslint-plugin": "^1.6.28",
+    "ajv": "^8.20.0",
     "bun": "^1.4.5",
     "clean-package": "^2.2.0",
     "commander": "^15.1.0",

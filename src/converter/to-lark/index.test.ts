@@ -412,6 +412,91 @@ test("rejects duplicate IDs and non-numeric points", async () => {
   ).rejects.toThrow(/points/);
 });
 
+test("converts embedded SVG image elements to native Feishu svg nodes offline", async () => {
+  const svgMarkup =
+    '<svg width="48" height="48" viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg"><circle cx="24" cy="24" r="20" fill="#3370ff"/></svg>';
+  const svgBase64 = Buffer.from(svgMarkup, "utf8").toString("base64");
+  const { payload, warnings } = await convert({
+    type: "excalidraw",
+    version: 2,
+    elements: [
+      element("icon-base64", "image", 40, 50, {
+        width: 26,
+        height: 26,
+        fileId: "svg-1",
+        scale: [
+          -1,
+          1,
+        ],
+        opacity: 80,
+      }),
+      element("icon-utf8", "image", 90, 50, {
+        width: 26,
+        height: 26,
+        fileId: "svg-2",
+      }),
+    ],
+    files: {
+      "svg-1": {
+        mimeType: "image/svg+xml",
+        dataURL: `data:image/svg+xml;base64,${svgBase64}`,
+      },
+      "svg-2": {
+        mimeType: "image/svg+xml",
+        dataURL: `data:image/svg+xml;utf8,${encodeURIComponent(svgMarkup)}`,
+      },
+    },
+  });
+
+  expect(warnings).toEqual([]);
+  expect(payload.nodes).toMatchObject([
+    {
+      id: "p1:1",
+      type: "svg",
+      x: 40,
+      y: 50,
+      width: 26,
+      height: 26,
+      svg: { svg_code: svgMarkup },
+      style: { h_flip: true, fill_opacity: 80 },
+    },
+    {
+      id: "p1:2",
+      type: "svg",
+      x: 90,
+      y: 50,
+      width: 26,
+      height: 26,
+      svg: { svg_code: svgMarkup },
+    },
+  ]);
+});
+
+test("preserves locked flag on converted Feishu nodes only when true", async () => {
+  const { payload } = await convert(
+    scene(
+      element("locked-rect", "rectangle", 0, 0, { locked: true }),
+      element("unlocked-rect", "rectangle", 150, 0, { locked: false }),
+      element("locked-arrow", "arrow", 100, 25, {
+        locked: true,
+        points: [
+          [
+            0,
+            0,
+          ],
+          [
+            50,
+            0,
+          ],
+        ],
+      }),
+    ),
+  );
+  expect(payload.nodes[0]).toMatchObject({ locked: true });
+  expect(payload.nodes[1]).not.toHaveProperty("locked");
+  expect(payload.nodes[2]).toMatchObject({ type: "connector", locked: true });
+});
+
 test("rejects finite source coordinates that overflow after conversion", async () => {
   await expect(
     convert(

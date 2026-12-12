@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://jinke5245.github.io/lark-excalidraw/schemas/excalidraw/rectangle.schema.json",
+  "title": "Excalidraw rectangle Element",
+  "description": "Rectangular shape element (sharp or rounded via roundness). Also carries customData.lark.shape or customData.lark.section when round-tripped from Feishu.",
+  "type": "object",
+  "allOf": [
+    {
+      "$ref": "./common.schema.json#/$defs/geometricElement"
+    }
+  ],
+  "properties": {
+    "type": {
+      "const": "rectangle"
+    }
+  }
+}

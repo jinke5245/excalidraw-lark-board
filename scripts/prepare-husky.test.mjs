@@ -1,42 +1,33 @@
 import { constants } from "node:fs";
-import { access } from "node:fs/promises";
-import { spawnSync } from "node:child_process";
 
-import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { expect, test, vi } from "vitest";
 
-vi.mock("node:fs/promises", () => ({ access: vi.fn() }));
-vi.mock("node:child_process", () => ({ spawnSync: vi.fn() }));
+import { prepareHusky } from "./prepare-husky.mjs";
 
-const exit = new Error("process.exit");
-let exitSpy;
-
-async function runScript() {
-  await expect(import("./prepare-husky.mjs")).rejects.toBe(exit);
+function createDeps(overrides = {}) {
+  const access = vi.fn().mockResolvedValue(undefined);
+  const spawnSync = vi
+    .fn()
+    .mockReturnValueOnce({ status: 0, stdout: ".git\n" })
+    .mockReturnValueOnce({ status: 0 });
+  const hasHusky = vi.fn().mockReturnValue(true);
+  return {
+    env: {},
+    access,
+    spawnSync,
+    hasHusky,
+    ...overrides,
+  };
 }
-
-beforeEach(() => {
-  vi.resetModules();
-  vi.resetAllMocks();
-  vi.stubEnv("CI", "");
-  vi.stubEnv("HUSKY", "");
-  vi.stubEnv("npm_command", "");
-  access.mockResolvedValue(undefined);
-  spawnSync.mockReturnValueOnce({ status: 0, stdout: ".git\n" });
-  spawnSync.mockReturnValueOnce({ status: 0 });
-  exitSpy = vi.spyOn(process, "exit").mockImplementation(() => {
-    throw exit;
-  });
-});
-
-afterEach(() => {
-  vi.unstubAllEnvs();
-  vi.restoreAllMocks();
-});
 
 test.each([
   [
     "CI",
     "true",
+  ],
+  [
+    "CI",
+    "1",
   ],
   [
     "HUSKY",
@@ -51,22 +42,32 @@ test.each([
     "publish",
   ],
 ])("skips installation when %s is %s", async (name, value) => {
-  vi.stubEnv(name, value);
+  const deps = createDeps({ env: { [name]: value } });
 
-  await runScript();
+  const code = await prepareHusky(deps);
 
-  expect(exitSpy).toHaveBeenLastCalledWith(0);
-  expect(spawnSync).not.toHaveBeenCalled();
-  expect(access).not.toHaveBeenCalled();
+  expect(code).toBe(0);
+  expect(deps.spawnSync).not.toHaveBeenCalled();
+  expect(deps.access).not.toHaveBeenCalled();
+});
+
+test("skips installation when Husky is not installed (e.g. production install)", async () => {
+  const deps = createDeps({ hasHusky: vi.fn().mockReturnValue(false) });
+
+  const code = await prepareHusky(deps);
+
+  expect(code).toBe(0);
+  expect(deps.spawnSync).not.toHaveBeenCalled();
+  expect(deps.access).not.toHaveBeenCalled();
 });
 
 test("installs Husky when the Git directory is writable", async () => {
-  vi.stubEnv("CI", "false");
-  vi.stubEnv("npm_command", "install");
+  const deps = createDeps({ env: { CI: "false", npm_command: "install" } });
 
-  await runScript();
+  const code = await prepareHusky(deps);
 
-  expect(spawnSync).toHaveBeenNthCalledWith(
+  expect(code).toBe(0);
+  expect(deps.spawnSync).toHaveBeenNthCalledWith(
     1,
     "git",
     [
@@ -75,12 +76,11 @@ test("installs Husky when the Git directory is writable", async () => {
     ],
     { encoding: "utf8" },
   );
-  expect(access).toHaveBeenCalledWith(".git", constants.W_OK);
-  expect(spawnSync).toHaveBeenNthCalledWith(2, "husky", {
+  expect(deps.access).toHaveBeenCalledWith(".git", constants.W_OK);
+  expect(deps.spawnSync).toHaveBeenNthCalledWith(2, "husky", {
     stdio: "inherit",
     shell: true,
   });
-  expect(exitSpy).toHaveBeenLastCalledWith(0);
 });
 
 test.each([
@@ -93,22 +93,26 @@ test.each([
     { status: null, stdout: null },
   ],
 ])("skips installation when %s", async (_description, result) => {
-  spawnSync.mockReset().mockReturnValueOnce(result);
+  const deps = createDeps({
+    spawnSync: vi.fn().mockReturnValueOnce(result),
+  });
 
-  await runScript();
+  const code = await prepareHusky(deps);
 
-  expect(exitSpy).toHaveBeenLastCalledWith(0);
-  expect(access).not.toHaveBeenCalled();
-  expect(spawnSync).toHaveBeenCalledTimes(1);
+  expect(code).toBe(0);
+  expect(deps.access).not.toHaveBeenCalled();
+  expect(deps.spawnSync).toHaveBeenCalledTimes(1);
 });
 
 test("skips installation when the Git directory is not writable", async () => {
-  access.mockRejectedValueOnce(new Error("EACCES"));
+  const deps = createDeps({
+    access: vi.fn().mockRejectedValueOnce(new Error("EACCES")),
+  });
 
-  await runScript();
+  const code = await prepareHusky(deps);
 
-  expect(exitSpy).toHaveBeenLastCalledWith(0);
-  expect(spawnSync).toHaveBeenCalledTimes(1);
+  expect(code).toBe(0);
+  expect(deps.spawnSync).toHaveBeenCalledTimes(1);
 });
 
 test.each([
@@ -120,13 +124,16 @@ test.each([
     null,
     1,
   ],
-])("propagates Husky status %s as exit code %s", async (status, code) => {
-  spawnSync.mockReset();
-  spawnSync.mockReturnValueOnce({ status: 0, stdout: ".git\n" });
-  spawnSync.mockReturnValueOnce({ status });
+])("propagates Husky status %s as exit code %s", async (status, expected) => {
+  const deps = createDeps({
+    spawnSync: vi
+      .fn()
+      .mockReturnValueOnce({ status: 0, stdout: ".git\n" })
+      .mockReturnValueOnce({ status }),
+  });
 
-  await runScript();
+  const code = await prepareHusky(deps);
 
-  expect(spawnSync).toHaveBeenCalledTimes(2);
-  expect(exitSpy).toHaveBeenLastCalledWith(code);
+  expect(deps.spawnSync).toHaveBeenCalledTimes(2);
+  expect(code).toBe(expected);
 });

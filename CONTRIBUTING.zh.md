@@ -11,9 +11,11 @@
 ```text
 .
 ├── src/               # CLI 源码和同目录的单元测试
-├── tests/             # 预留的测试套件和共享测试资源
+├── schemas/           # 飞书画板与 Excalidraw 场景的 JSON Schema
+├── docs/              # 双向转换支持情况矩阵文档
+├── tests/             # 集成测试套件、共享工具与 fixture 数据
 ├── examples/          # 样例画布和预期输出
-├── scripts/git/       # Git hooks 配置
+├── scripts/           # 本地工程脚本（prepare-husky.mjs）
 └── .github/           # Issue、PR 模板和 CI 工作流
 ```
 
@@ -40,12 +42,13 @@ pnpm install --frozen-lockfile
 .
 ├── src/
 │   └── converter/
-│       └── index.test.ts  # 单元测试示例
+│       └── to-lark/
+│           └── index.test.ts  # 单元测试示例
 └── tests/
-    ├── e2e/               # 端到端测试
-    ├── fixtures/          # 共享测试数据
-    ├── helpers/           # 共享测试工具
-    └── integration/       # 跨模块的集成测试
+    ├── e2e/                   # 端到端测试
+    ├── fixtures/              # 共享测试数据
+    ├── helpers/               # 共享测试工具
+    └── integration/           # 跨模块的集成测试
 ```
 
 ### 运行测试和检查
@@ -58,7 +61,7 @@ pnpm check # 检查类型、格式和 lint
 运行单个测试文件。
 
 ```sh
-pnpm test src/converter/index.test.ts
+pnpm test src/converter/to-lark/index.test.ts
 ```
 
 ### 冒烟测试
@@ -67,7 +70,7 @@ pnpm test src/converter/index.test.ts
 
 ```sh
 pnpm build
-node dist/index.js examples/feishu-poc.excalidraw
+node dist/index.mjs to-lark -i examples/feishu-poc.excalidraw
 ```
 
 ## CI

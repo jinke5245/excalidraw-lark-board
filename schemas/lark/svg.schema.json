@@ -1,0 +1,48 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://jinke5245.github.io/lark-excalidraw/schemas/lark/svg.schema.json",
+  "title": "Feishu Whiteboard svg Node",
+  "description": "Inline SVG vector node, optionally referencing a built-in Feishu icon library entry via key and type.",
+  "type": "object",
+  "allOf": [
+    {
+      "$ref": "./common.schema.json#/$defs/baseNode"
+    }
+  ],
+  "properties": {
+    "type": {
+      "const": "svg"
+    },
+    "svg": {
+      "type": "object",
+      "properties": {
+        "svg_code": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Raw SVG XML markup."
+        },
+        "key": {
+          "type": "string",
+          "description": "Feishu built-in SVG/icon library key (e.g. 'marker_pirority-o2'); empty string for custom SVGs."
+        },
+        "type": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Feishu built-in SVG category ID (e.g. 114 for markers); 0 for custom SVGs."
+        }
+      },
+      "required": [
+        "svg_code"
+      ]
+    },
+    "style": {
+      "$ref": "./common.schema.json#/$defs/nodeStyle"
+    },
+    "text": {
+      "$ref": "./common.schema.json#/$defs/boardText"
+    }
+  },
+  "required": [
+    "svg"
+  ]
+}

@@ -1,0 +1,38 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://jinke5245.github.io/lark-excalidraw/schemas/lark/sticky_note.schema.json",
+  "title": "Feishu Whiteboard sticky_note Node",
+  "description": "Sticky note node with embedded text, background color, and author metadata. Note: POST /nodes requires sticky_note.user_id (Open ID).",
+  "type": "object",
+  "allOf": [
+    {
+      "$ref": "./common.schema.json#/$defs/baseNode"
+    }
+  ],
+  "properties": {
+    "type": {
+      "const": "sticky_note"
+    },
+    "sticky_note": {
+      "type": "object",
+      "properties": {
+        "show_author_info": {
+          "type": "boolean"
+        },
+        "user_id": {
+          "type": "string",
+          "description": "Author Open ID (e.g. ou_...), required when creating native sticky notes."
+        }
+      }
+    },
+    "style": {
+      "$ref": "./common.schema.json#/$defs/nodeStyle"
+    },
+    "text": {
+      "$ref": "./common.schema.json#/$defs/boardText"
+    }
+  },
+  "required": [
+    "sticky_note"
+  ]
+}

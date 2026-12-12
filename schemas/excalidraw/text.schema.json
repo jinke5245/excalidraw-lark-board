@@ -1,0 +1,83 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://jinke5245.github.io/lark-excalidraw/schemas/excalidraw/text.schema.json",
+  "title": "Excalidraw text Element",
+  "description": "Standalone text element (containerId: null) or text bound inside a shape, sticky note, or arrow (containerId: string).",
+  "type": "object",
+  "allOf": [
+    {
+      "$ref": "./common.schema.json#/$defs/geometricElement"
+    }
+  ],
+  "properties": {
+    "type": {
+      "const": "text"
+    },
+    "text": {
+      "type": "string"
+    },
+    "originalText": {
+      "type": "string"
+    },
+    "fontSize": {
+      "type": "number",
+      "minimum": 1
+    },
+    "fontFamily": {
+      "description": "Numeric built-in Excalidraw font ID or provider-qualified custom font string (e.g. 'google:Roboto').",
+      "oneOf": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "string",
+          "pattern": "^.+:.+$"
+        }
+      ]
+    },
+    "textAlign": {
+      "type": "string",
+      "enum": [
+        "left",
+        "center",
+        "right"
+      ]
+    },
+    "verticalAlign": {
+      "type": "string",
+      "enum": [
+        "top",
+        "middle",
+        "bottom"
+      ]
+    },
+    "containerId": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "autoResize": {
+      "type": "boolean"
+    },
+    "lineHeight": {
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "baseFontSize": {
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "labelPosition": {
+      "type": [
+        "number",
+        "null"
+      ]
+    }
+  },
+  "required": [
+    "text"
+  ]
+}

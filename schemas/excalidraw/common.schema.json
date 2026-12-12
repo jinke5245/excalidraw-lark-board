@@ -1,0 +1,434 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://jinke5245.github.io/lark-excalidraw/schemas/excalidraw/common.schema.json",
+  "title": "Excalidraw v2 Common Definitions",
+  "description": "Shared element fields, bindings, roundness, embedded files, appState, and lark-excalidraw customData definitions.",
+  "$defs": {
+    "point": {
+      "type": "array",
+      "description": "2D [x, y] coordinate pair.",
+      "prefixItems": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "number"
+        }
+      ],
+      "minItems": 2,
+      "maxItems": 2
+    },
+    "scale": {
+      "type": "array",
+      "description": "[scaleX, scaleY] flip/scale multipliers.",
+      "prefixItems": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "number"
+        }
+      ],
+      "minItems": 2,
+      "maxItems": 2
+    },
+    "arrowhead": {
+      "description": "Excalidraw linear element arrowhead style (standard, cardinality, and legacy arrowheads).",
+      "enum": [
+        null,
+        "arrow",
+        "bar",
+        "dot",
+        "triangle",
+        "triangle_outline",
+        "circle",
+        "circle_outline",
+        "diamond",
+        "diamond_outline",
+        "cardinality_one",
+        "cardinality_many",
+        "cardinality_one_or_many",
+        "cardinality_exactly_one",
+        "cardinality_zero_or_one",
+        "cardinality_zero_or_many",
+        "crowfoot_one",
+        "crowfoot_many",
+        "crowfoot_one_or_many"
+      ]
+    },
+    "roundness": {
+      "description": "Corner or curve roundness setting.",
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "integer",
+              "enum": [
+                1,
+                2,
+                3
+              ],
+              "description": "1 = legacy, 2 = proportional radius (curves), 3 = adaptive radius (rounded rects)."
+            },
+            "value": {
+              "type": "number",
+              "minimum": 0
+            }
+          },
+          "required": [
+            "type"
+          ]
+        }
+      ]
+    },
+    "boundElement": {
+      "type": "object",
+      "description": "Back-reference from a container element to a bound text or arrow.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "type": {
+          "type": "string",
+          "enum": [
+            "text",
+            "arrow"
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "type"
+      ]
+    },
+    "binding": {
+      "type": "object",
+      "description": "Endpoint attachment from a line or arrow to a target element.",
+      "properties": {
+        "elementId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "focus": {
+          "type": "number"
+        },
+        "gap": {
+          "type": "number"
+        },
+        "fixedPoint": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/point"
+            }
+          ]
+        },
+        "mode": {
+          "type": "string",
+          "enum": [
+            "inside",
+            "orbit",
+            "skip"
+          ]
+        }
+      },
+      "required": [
+        "elementId"
+      ]
+    },
+    "larkCustomData": {
+      "type": "object",
+      "description": "Minimal Feishu-native round-trip metadata preserved under element.customData.lark for properties Excalidraw cannot natively represent.",
+      "properties": {
+        "svg": {
+          "type": "object",
+          "description": "Feishu built-in SVG/icon library metadata; only honored on to-lark when fileId matches element.fileId.",
+          "properties": {
+            "key": {
+              "type": "string",
+              "minLength": 1
+            },
+            "type": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "fileId": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "required": [
+            "fileId"
+          ],
+          "additionalProperties": false
+        },
+        "shape": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_]+$",
+          "description": "Original Feishu composite_shape.type for extended shapes approximated in Excalidraw (e.g. cylinder, cloud, round_rect2)."
+        },
+        "section": {
+          "type": "object",
+          "description": "Marks a styled rectangle card exported from a Feishu section so to-lark restores it as a section container.",
+          "properties": {
+            "groupId": {
+              "type": "string",
+              "minLength": 1
+            },
+            "title": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "groupId"
+          ],
+          "additionalProperties": false
+        },
+        "sectionBackdrop": {
+          "const": true,
+          "description": "Marks the synthetic background rectangle placed inside a titled frame so to-lark merges its fill back into section.style."
+        },
+        "sectionTitleFor": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Marks the standalone title text element paired with a styled section card so edits sync back into section.title."
+        },
+        "svgTextFor": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Marks the standalone text element grouped with an SVG image element so edits sync back into svg.text."
+        }
+      },
+      "additionalProperties": false
+    },
+    "baseElement": {
+      "type": "object",
+      "description": "Common metadata fields shared by Excalidraw v2 elements.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "type": {
+          "type": "string",
+          "minLength": 1
+        },
+        "x": {
+          "type": "number"
+        },
+        "y": {
+          "type": "number"
+        },
+        "width": {
+          "type": "number",
+          "minimum": 0
+        },
+        "height": {
+          "type": "number",
+          "minimum": 0
+        },
+        "angle": {
+          "type": "number",
+          "description": "Clockwise rotation in radians."
+        },
+        "strokeColor": {
+          "type": "string"
+        },
+        "backgroundColor": {
+          "type": "string"
+        },
+        "fillStyle": {
+          "type": "string",
+          "enum": [
+            "hachure",
+            "cross-hatch",
+            "solid",
+            "zigzag"
+          ]
+        },
+        "strokeWidth": {
+          "type": "number",
+          "minimum": 0
+        },
+        "strokeStyle": {
+          "type": "string",
+          "enum": [
+            "solid",
+            "dashed",
+            "dotted"
+          ]
+        },
+        "roughness": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 2
+        },
+        "opacity": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "groupIds": {
+          "type": "array",
+          "description": "Enclosing group IDs ordered from innermost to outermost.",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "frameId": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "index": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "roundness": {
+          "$ref": "#/$defs/roundness"
+        },
+        "seed": {
+          "type": "integer"
+        },
+        "version": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "versionNonce": {
+          "type": "integer"
+        },
+        "isDeleted": {
+          "type": "boolean"
+        },
+        "boundElements": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/boundElement"
+              }
+            }
+          ]
+        },
+        "updated": {
+          "type": "number"
+        },
+        "created": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "link": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "locked": {
+          "type": "boolean"
+        },
+        "customData": {
+          "type": "object",
+          "properties": {
+            "lark": {
+              "$ref": "#/$defs/larkCustomData"
+            }
+          }
+        }
+      },
+      "required": [
+        "id",
+        "type"
+      ]
+    },
+    "geometricElement": {
+      "type": "object",
+      "allOf": [
+        {
+          "$ref": "#/$defs/baseElement"
+        }
+      ],
+      "required": [
+        "id",
+        "type",
+        "x",
+        "y",
+        "width",
+        "height"
+      ]
+    },
+    "embeddedFile": {
+      "type": "object",
+      "description": "Binary or SVG asset stored in scene.files.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "mimeType": {
+          "type": "string",
+          "minLength": 1
+        },
+        "dataURL": {
+          "type": "string",
+          "pattern": "^data:",
+          "description": "Data URL carrying base64 or UTF-8 asset payload."
+        },
+        "created": {
+          "type": "number"
+        },
+        "lastRetrieved": {
+          "type": "number"
+        },
+        "version": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "dataURL"
+      ]
+    },
+    "appState": {
+      "type": "object",
+      "description": "Canvas viewport and default drawing preferences.",
+      "properties": {
+        "gridSize": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "gridStep": {
+          "type": "number"
+        },
+        "gridModeEnabled": {
+          "type": "boolean"
+        },
+        "viewBackgroundColor": {
+          "type": "string"
+        },
+        "currentItemRoughness": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 2
+        }
+      }
+    }
+  }
+}

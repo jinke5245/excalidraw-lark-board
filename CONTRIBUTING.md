@@ -11,9 +11,11 @@ This document covers the project layout, local setup, testing, and development w
 ```text
 .
 ├── src/               # CLI source and colocated unit tests
-├── tests/             # Reserved test suites and shared test resources
+├── schemas/           # JSON Schemas for Feishu Board v1 nodes and Excalidraw v2 scenes
+├── docs/              # Bidirectional conversion support matrices
+├── tests/             # Integration suites, shared helpers, and fixtures
 ├── examples/          # Example drawings and expected output
-├── scripts/git/       # Git hook setup
+├── scripts/           # Local tooling scripts (prepare-husky.mjs)
 └── .github/           # Issue and PR templates and CI workflows
 ```
 
@@ -40,12 +42,13 @@ The project uses Vitest. Keep unit tests as `*.test.ts` files next to the code t
 .
 ├── src/
 │   └── converter/
-│       └── index.test.ts  # Unit test example
+│       └── to-lark/
+│           └── index.test.ts  # Unit test example
 └── tests/
-    ├── e2e/               # End-to-end tests
-    ├── fixtures/          # Shared test data
-    ├── helpers/           # Shared test utilities
-    └── integration/       # Tests across module boundaries
+    ├── e2e/                   # End-to-end tests
+    ├── fixtures/              # Shared test data
+    ├── helpers/               # Shared test utilities
+    └── integration/           # Tests across module boundaries
 ```
 
 ### Run tests and checks
@@ -58,7 +61,7 @@ pnpm check # Type check, check formatting, and lint
 Run a single test file.
 
 ```sh
-pnpm test src/converter/index.test.ts
+pnpm test src/converter/to-lark/index.test.ts
 ```
 
 ### Smoke test
@@ -67,7 +70,7 @@ Build the CLI and convert the basic example locally without Lark authentication.
 
 ```sh
 pnpm build
-node dist/index.js examples/feishu-poc.excalidraw
+node dist/index.mjs to-lark -i examples/feishu-poc.excalidraw
 ```
 
 ## CI

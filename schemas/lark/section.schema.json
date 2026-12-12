@@ -1,0 +1,29 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://jinke5245.github.io/lark-excalidraw/schemas/lark/section.schema.json",
+  "title": "Feishu Whiteboard section Node",
+  "description": "Container section node with optional title and fill/border styling. Children reference this node via parent_id using relative coordinates.",
+  "type": "object",
+  "allOf": [
+    {
+      "$ref": "./common.schema.json#/$defs/baseNode"
+    }
+  ],
+  "properties": {
+    "type": {
+      "const": "section"
+    },
+    "section": {
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "description": "Section header text; empty string renders a blank header."
+        }
+      }
+    },
+    "style": {
+      "$ref": "./common.schema.json#/$defs/sectionStyle"
+    }
+  }
+}

@@ -1,0 +1,47 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://jinke5245.github.io/lark-excalidraw/schemas/excalidraw/scene.schema.json",
+  "title": "Excalidraw v2 Scene",
+  "description": "Top-level Excalidraw v2 scene document produced by Excalidraw and by lark-excalidraw to-excalidraw.",
+  "type": "object",
+  "properties": {
+    "type": { "const": "excalidraw" },
+    "version": { "const": 2 },
+    "source": { "type": "string" },
+    "elements": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/element" }
+    },
+    "appState": { "$ref": "./common.schema.json#/$defs/appState" },
+    "files": {
+      "type": "object",
+      "additionalProperties": {
+        "$ref": "./common.schema.json#/$defs/embeddedFile"
+      }
+    }
+  },
+  "required": [
+    "type",
+    "version",
+    "elements"
+  ],
+  "$defs": {
+    "element": {
+      "oneOf": [
+        { "$ref": "./rectangle.schema.json" },
+        { "$ref": "./ellipse.schema.json" },
+        { "$ref": "./diamond.schema.json" },
+        { "$ref": "./text.schema.json" },
+        { "$ref": "./arrow.schema.json" },
+        { "$ref": "./line.schema.json" },
+        { "$ref": "./freedraw.schema.json" },
+        { "$ref": "./frame.schema.json" },
+        { "$ref": "./image.schema.json" },
+        { "$ref": "./stickynote.schema.json" },
+        { "$ref": "./embeddable.schema.json" },
+        { "$ref": "./iframe.schema.json" },
+        { "$ref": "./magicframe.schema.json" }
+      ]
+    }
+  }
+}

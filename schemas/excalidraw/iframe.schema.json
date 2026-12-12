@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://jinke5245.github.io/lark-excalidraw/schemas/excalidraw/iframe.schema.json",
+  "title": "Excalidraw iframe Element",
+  "description": "Embedded HTML iframe element (currently skipped with a warning by to-lark).",
+  "type": "object",
+  "allOf": [
+    {
+      "$ref": "./common.schema.json#/$defs/baseElement"
+    }
+  ],
+  "properties": {
+    "type": {
+      "const": "iframe"
+    }
+  }
+}

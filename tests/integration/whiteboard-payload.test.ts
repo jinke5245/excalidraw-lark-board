@@ -1,19 +1,23 @@
-import assert from "node:assert/strict";
 import { Buffer } from "node:buffer";
-import { readFile } from "node:fs/promises";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { expect, test, vi } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 
 import { runCli } from "../../src/cli/command.js";
-import type { ElementType } from "../../src/converter/model.js";
+import type { ElementType } from "../../src/converter/index.js";
 import type { RunLark } from "../../src/lark/client.js";
+import { listFiles } from "../helpers/schemas/validator.js";
 
-const fixtures = new URL("../fixtures/whiteboard-payload/", import.meta.url);
+const repoRoot = fileURLToPath(new URL("../../", import.meta.url));
+const fixturesDir = join(repoRoot, "tests/fixtures/whiteboard-payload");
 const board = "wbcnFixtureBoard";
 const author = "ou_FixtureAuthor";
 const pressureWarning = (id: string) =>
   `Warning: ${id}: pressure converted to a uniform stroke width\n`;
+
 type FixtureOptions = {
   nativeImage?: true;
   warnings?: string[];
@@ -71,96 +75,146 @@ const cases: (FixtureOptions & { name: string; elementType?: string })[] = [
   })),
 ];
 
+function option(args: readonly string[], flag: string): string | undefined {
+  const index = args.indexOf(flag);
+  return index >= 0 ? args[index + 1] : undefined;
+}
+
 function success(data: unknown) {
   return { status: 0, stdout: JSON.stringify({ ok: true, data }), stderr: "" };
 }
 
-test.each(cases)(
-  "matches the final whiteboard payload for $name",
-  async ({ name, elementType, nativeImage, warnings = [] }) => {
-    const source = new URL(`${name}.excalidraw`, fixtures);
-    const scene = JSON.parse(await readFile(source, "utf8")) as {
-      elements: { type: string }[];
-      files: Record<string, { dataURL: string }>;
-    };
-    expect(scene.elements.map((element) => element.type)).toEqual(
-      expect.arrayContaining(elementType ? [elementType] : []),
-    );
-    const expected: unknown = JSON.parse(
-      await readFile(new URL(`${name}.nodes.json`, fixtures), "utf8"),
-    );
-    const embedded = nativeImage ? Object.values(scene.files) : [];
-    expect(embedded).toHaveLength(nativeImage ? 1 : 0);
-    let imageToUpload: Buffer | undefined;
-    if (nativeImage) {
-      const encoded = embedded[0]?.dataURL.split(",")[1];
-      assert(encoded, "Expected base64 data for the fixture's native image");
-      imageToUpload = Buffer.from(encoded, "base64");
-    }
+describe("to-lark whiteboard payload golden fixtures", () => {
+  test("covers every .excalidraw fixture in tests/fixtures/whiteboard-payload", async () => {
+    const discovered = (await listFiles(fixturesDir, ".excalidraw"))
+      .map((file) =>
+        relative(fixturesDir, file)
+          .replace(/\\/g, "/")
+          .replace(/\.excalidraw$/, ""),
+      )
+      .sort();
+    const configured = cases.map((entry) => entry.name).sort();
+    expect(configured).toEqual(discovered);
+  });
 
-    const uploads: Buffer[] = [];
-    const requests: { args: string[]; input: string }[] = [];
-    const diagnostics: string[] = [];
-    const runLark: RunLark = async (args, input) => {
-      const [
-        service,
-        action,
-      ] = args;
-      if (service === "auth" && action === "status") {
-        return {
-          status: 0,
-          stdout: JSON.stringify({ identities: { user: { openId: author } } }),
-          stderr: "",
-        };
+  test.each(cases)(
+    "matches the final whiteboard payload for $name",
+    async ({ name, elementType, nativeImage, warnings = [] }) => {
+      const source = join(fixturesDir, `${name}.excalidraw`);
+      const scene = JSON.parse(await readFile(source, "utf8")) as {
+        elements: { type: string }[];
+        files: Record<string, { dataURL: string }>;
+      };
+      expect(scene.elements.map((element) => element.type)).toEqual(
+        expect.arrayContaining(elementType ? [elementType] : []),
+      );
+      const expected: unknown = JSON.parse(
+        await readFile(join(fixturesDir, `${name}.nodes.json`), "utf8"),
+      );
+      const embedded = nativeImage ? Object.values(scene.files) : [];
+      expect(embedded).toHaveLength(nativeImage ? 1 : 0);
+      let imageToUpload: Buffer | undefined;
+      if (nativeImage) {
+        const encoded = embedded[0]?.dataURL.split(",")[1];
+        if (!encoded) {
+          throw new Error(
+            "Expected base64 data for the fixture's native image",
+          );
+        }
+        imageToUpload = Buffer.from(encoded, "base64");
       }
-      if (service === "docs" && action === "+media-upload") {
-        assert(imageToUpload, "Unexpected image upload");
-        const fileOption = args.indexOf("--file");
-        const filename = args[fileOption + 1];
-        assert(fileOption >= 0 && filename, "Expected a file to upload");
-        uploads.push(await readFile(filename));
-        return success({ file_token: "fixture-native-image" });
-      }
-      if (service === "whiteboard" && action === "+update" && input) {
-        requests.push({ args, input });
-        return success({});
-      }
-      throw new Error(`Unexpected Lark CLI command: ${args.join(" ")}`);
-    };
 
-    const exitCode = await runCli(
-      [
-        fileURLToPath(source),
-        "--whiteboard-token",
-        board,
-      ],
-      {
-        runLark,
-        stdout: vi.fn(),
-        stderr: (message) => {
-          diagnostics.push(message);
-        },
-      },
-    );
+      const cwd = await mkdtemp(join(tmpdir(), "lark-excalidraw-payload-"));
+      const uploads: Buffer[] = [];
+      const uploadArgs: string[][] = [];
+      const requests: { args: string[]; input: string }[] = [];
+      const diagnostics: string[] = [];
+      const stdout = vi.fn();
 
-    assert.strictEqual(exitCode, 0, diagnostics.join(""));
-    expect(
-      diagnostics.filter((message) => message.startsWith("Warning:")),
-    ).toEqual(warnings);
-    expect(uploads).toEqual(imageToUpload ? [imageToUpload] : []);
-    expect(
-      requests.map(({ args }) => [
-        args[args.indexOf("--source") + 1],
-        args[args.indexOf("--input_format") + 1],
-        args[args.indexOf("--whiteboard-token") + 1],
-      ]),
-    ).toEqual([
-      [
-        "-",
-        "raw",
-        board,
-      ],
-    ]);
-    expect(requests.map(({ input }) => JSON.parse(input))).toEqual([expected]);
-  },
-);
+      const runLark: RunLark = async (args, input) => {
+        const [
+          service,
+          action,
+        ] = args;
+        if (service === "api" && action === "GET") {
+          return success({ theme: "default" });
+        }
+        if (service === "auth" && action === "status") {
+          return {
+            status: 0,
+            stdout: JSON.stringify({
+              identities: { user: { openId: author } },
+            }),
+            stderr: "",
+          };
+        }
+        if (service === "docs" && action === "+media-upload") {
+          if (!imageToUpload) {
+            throw new Error("Unexpected image upload");
+          }
+          const filename = option(args, "--file");
+          if (!filename) {
+            throw new Error("Expected a file to upload");
+          }
+          uploadArgs.push([...args]);
+          uploads.push(await readFile(resolve(cwd, filename)));
+          return success({ file_token: "fixture-native-image" });
+        }
+        if (service === "whiteboard" && action === "+update" && input) {
+          requests.push({ args, input });
+          return success({});
+        }
+        throw new Error(`Unexpected Lark CLI command: ${args.join(" ")}`);
+      };
+
+      try {
+        const exitCode = await runCli(
+          [
+            "to-lark",
+            "-i",
+            source,
+            "-o",
+            `https://my.feishu.cn/board/${board}`,
+          ],
+          {
+            cwd,
+            runLark,
+            stdout,
+            stderr: (message) => {
+              diagnostics.push(message);
+            },
+          },
+        );
+
+        expect(exitCode).toBe(0);
+        expect(stdout).not.toHaveBeenCalled();
+        expect(
+          diagnostics.filter((message) => message.startsWith("Warning:")),
+        ).toEqual(warnings);
+        expect(uploads).toEqual(imageToUpload ? [imageToUpload] : []);
+        for (const args of uploadArgs) {
+          expect(option(args, "--parent-type")).toBe("whiteboard");
+          expect(option(args, "--parent-node")).toBe(board);
+        }
+        expect(
+          requests.map(({ args }) => [
+            option(args, "--source"),
+            option(args, "--input_format"),
+            option(args, "--whiteboard-token"),
+          ]),
+        ).toEqual([
+          [
+            "-",
+            "raw",
+            board,
+          ],
+        ]);
+        expect(requests.map(({ input }) => JSON.parse(input))).toEqual([
+          expected,
+        ]);
+      } finally {
+        await rm(cwd, { recursive: true, force: true });
+      }
+    },
+  );
+});

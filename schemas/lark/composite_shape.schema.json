@@ -1,0 +1,181 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://jinke5245.github.io/lark-excalidraw/schemas/lark/composite_shape.schema.json",
+  "title": "Feishu Whiteboard composite_shape Node",
+  "description": "Basic geometric and flowchart shape node with optional embedded text and border/fill styling.",
+  "type": "object",
+  "allOf": [
+    {
+      "$ref": "./common.schema.json#/$defs/baseNode"
+    }
+  ],
+  "properties": {
+    "type": {
+      "const": "composite_shape"
+    },
+    "composite_shape": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "description": "Shape subtype identifier.",
+          "enum": [
+            "round_rect2",
+            "ellipse",
+            "hexagon",
+            "cylinder",
+            "parallelogram",
+            "trapezoid",
+            "triangle",
+            "round_rect",
+            "step",
+            "diamond",
+            "rect",
+            "star",
+            "bubble",
+            "pentagon",
+            "forward_arrow",
+            "document_shape",
+            "condition_shape",
+            "cloud",
+            "cross",
+            "step2",
+            "predefined_process",
+            "delay_shape",
+            "off_page_connector",
+            "note_shape",
+            "data_process",
+            "data_store",
+            "data_store2",
+            "data_store3",
+            "star2",
+            "star3",
+            "star4",
+            "actor",
+            "brace",
+            "condition_shape2",
+            "double_arrow",
+            "data_flow_round_rect3",
+            "rect_bubble",
+            "manual_input",
+            "flow_chart_round_rect",
+            "flow_chart_round_rect2",
+            "flow_chart_diamond",
+            "flow_chart_parallelogram",
+            "flow_chart_cylinder",
+            "flow_chart_trapezoid",
+            "flow_chart_hexagon",
+            "data_flow_round_rect",
+            "data_flow_ellipse",
+            "backward_arrow",
+            "brace_reverse",
+            "flow_chart_mq",
+            "horiz_cylinder",
+            "class_interface",
+            "classifier",
+            "circular_ring",
+            "pie",
+            "right_triangle",
+            "octagon",
+            "state_start",
+            "state_end",
+            "state_concurrence",
+            "component_shape",
+            "component_shape2",
+            "component_interface",
+            "component_required_interface",
+            "component_assembly",
+            "cube",
+            "boundary",
+            "control",
+            "entity",
+            "data_base",
+            "queue",
+            "collection",
+            "actor_lifeline",
+            "object_lifeline",
+            "mind_node_full_round_rect",
+            "mind_node_round_rect",
+            "mind_node_text"
+          ]
+        },
+        "pie": {
+          "type": "object",
+          "description": "Geometry parameters for pie composite shapes.",
+          "properties": {
+            "start_radial_line_angle": {
+              "type": "number"
+            },
+            "central_angle": {
+              "type": "number"
+            },
+            "radius": {
+              "type": "number"
+            },
+            "sector_ratio": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "start_radial_line_angle",
+            "central_angle",
+            "radius"
+          ]
+        },
+        "circular_ring": {
+          "type": "object",
+          "description": "Geometry parameters for circular_ring composite shapes.",
+          "properties": {
+            "start_radial_line_angle": {
+              "type": "number"
+            },
+            "central_angle": {
+              "type": "number"
+            },
+            "radius": {
+              "type": "number"
+            },
+            "sector_ratio": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "start_radial_line_angle",
+            "central_angle",
+            "radius"
+          ]
+        },
+        "trapezoid": {
+          "type": "object",
+          "description": "Geometry parameters for trapezoid composite shapes.",
+          "properties": {
+            "top_length": {
+              "type": "number"
+            }
+          }
+        },
+        "cube": {
+          "type": "object",
+          "description": "Geometry parameters for cube composite shapes.",
+          "properties": {
+            "control_point": {
+              "$ref": "./common.schema.json#/$defs/coordinate"
+            }
+          }
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    "style": {
+      "$ref": "./common.schema.json#/$defs/nodeStyle"
+    },
+    "text": {
+      "$ref": "./common.schema.json#/$defs/boardText"
+    }
+  },
+  "required": [
+    "composite_shape"
+  ]
+}

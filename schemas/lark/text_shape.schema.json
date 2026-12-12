@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://jinke5245.github.io/lark-excalidraw/schemas/lark/text_shape.schema.json",
+  "title": "Feishu Whiteboard text_shape Node",
+  "description": "Standalone text node with optional rich-text paragraphs returned on GET queries.",
+  "type": "object",
+  "allOf": [
+    {
+      "$ref": "./common.schema.json#/$defs/baseNode"
+    }
+  ],
+  "properties": {
+    "type": {
+      "const": "text_shape"
+    },
+    "text": {
+      "$ref": "./common.schema.json#/$defs/boardText"
+    },
+    "style": {
+      "$ref": "./common.schema.json#/$defs/nodeStyle"
+    }
+  },
+  "required": [
+    "text"
+  ]
+}

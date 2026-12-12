@@ -1,0 +1,36 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://jinke5245.github.io/lark-excalidraw/schemas/lark/image.schema.json",
+  "title": "Feishu Whiteboard image Node",
+  "description": "Raster image node referencing an uploaded Feishu media file_token.",
+  "type": "object",
+  "allOf": [
+    {
+      "$ref": "./common.schema.json#/$defs/baseNode"
+    }
+  ],
+  "properties": {
+    "type": {
+      "const": "image"
+    },
+    "image": {
+      "type": "object",
+      "properties": {
+        "token": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Feishu media file_token uploaded via docs +media-upload (parent_type=whiteboard)."
+        }
+      },
+      "required": [
+        "token"
+      ]
+    },
+    "style": {
+      "$ref": "./common.schema.json#/$defs/nodeStyle"
+    }
+  },
+  "required": [
+    "image"
+  ]
+}

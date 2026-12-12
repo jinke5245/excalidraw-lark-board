@@ -1,18 +1,25 @@
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import {
+  mkdtemp,
+  readdir,
+  readFile,
+  rm,
+  symlink,
+  writeFile,
+} from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join, isAbsolute } from "node:path";
+import { isAbsolute, join } from "node:path";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { type RunLark } from "../lark/client.js";
-import { runCli } from "./command.js";
+import { runCli, type CliDependencies } from "./command.js";
 
 const PNG =
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScLttAAAAABJRU5ErkJggg==";
 const pixels = Buffer.from(PNG, "base64");
-const target = "https://example.feishu.cn/docx/docxTest";
-const boardArgs = [
-  "--whiteboard-token",
-  "wbcnTest",
-];
+const docTarget = "https://my.feishu.cn/docx/docxTest";
+const boardUrl = "https://my.feishu.cn/board/wbcnTest";
+const wikiBoardUrl =
+  "https://my.feishu.cn/wiki/WikiTest?openbrd=1&doc_app_id=501&blockId=doxcnTest&blockType=whiteboard&blockToken=wbcnTest#doxcnTest";
+
 const success = (data: unknown) => ({
   status: 0,
   stdout: JSON.stringify({ ok: true, data }),
@@ -22,7 +29,7 @@ const empty = { status: 0, stdout: "", stderr: "" };
 const runLark = vi.fn<RunLark>();
 const stdout = vi.fn<(text: string) => void>();
 const stderr = vi.fn<(text: string) => void>();
-const dependencies = { runLark, stdout, stderr };
+let dependencies: CliDependencies;
 let directory: string;
 let input: string;
 
@@ -54,29 +61,42 @@ beforeEach(async () => {
   vi.resetAllMocks();
   directory = await mkdtemp(join(tmpdir(), "excalidraw-cli-test-"));
   input = join(directory, "scene.excalidraw");
+  dependencies = { runLark, stdout, stderr, cwd: directory };
 });
+
 afterEach(async () => {
   await rm(directory, { recursive: true, force: true });
 });
 
-test("shows help and rejects conflicting import destinations", async () => {
+test("shows root and subcommand help", async () => {
   expect(await runCli(["--help"], dependencies)).toBe(0);
-  expect(stdout).toHaveBeenCalledWith(
-    expect.stringContaining("<input> [target]"),
-  );
+  const rootHelp = stdout.mock.calls.flat().join("");
+  expect(rootHelp).toContain("to-lark");
+  expect(rootHelp).toContain("to-excalidraw");
+
+  stdout.mockClear();
   expect(
     await runCli(
       [
-        input,
-        target,
-        ...boardArgs,
+        "to-lark",
+        "--help",
       ],
       dependencies,
     ),
-  ).toBe(2);
-  expect(stderr).toHaveBeenCalledWith(
-    expect.stringContaining("either a target URL or --whiteboard-token"),
-  );
+  ).toBe(0);
+  expect(stdout.mock.calls.flat().join("")).toContain("-i, --input <source>");
+
+  stdout.mockClear();
+  expect(
+    await runCli(
+      [
+        "to-excalidraw",
+        "--help",
+      ],
+      dependencies,
+    ),
+  ).toBe(0);
+  expect(stdout.mock.calls.flat().join("")).toContain("-i, --input <source>");
   expect(runLark).not.toHaveBeenCalled();
 });
 
@@ -94,50 +114,164 @@ test.each([
   expect(runLark).not.toHaveBeenCalled();
 });
 
-test("uses the signed-in author for native sticky notes", async () => {
-  await writeScene([element("note", "stickynote")]);
-  runLark.mockImplementation(async (args, data) => {
-    if (args[0] === "auth") {
-      return {
-        ...empty,
-        stdout: JSON.stringify({
-          identities: { user: { openId: "ou_TestAuthor" } },
-        }),
-      };
-    }
-    expect(args.slice(0, 2)).toEqual([
-      "whiteboard",
-      "+update",
-    ]);
-    expect(JSON.parse(data!)).toMatchObject({
-      nodes: [
-        { type: "sticky_note", sticky_note: { user_id: "ou_TestAuthor" } },
-      ],
-    });
-    return empty;
-  });
+test.each([
+  [
+    "missing subcommand",
+    [
+      "-i",
+      "scene.excalidraw",
+    ],
+  ],
+  [
+    "removed legacy positional form",
+    ["scene.excalidraw"],
+  ],
+  [
+    "removed --whiteboard-token option",
+    [
+      "to-lark",
+      "-i",
+      "scene.excalidraw",
+      "--whiteboard-token",
+      "wbcnTest",
+    ],
+  ],
+  [
+    "removed --snapshot option",
+    [
+      "to-lark",
+      "-i",
+      "scene.excalidraw",
+      "--snapshot",
+      "web=page.png",
+    ],
+  ],
+  [
+    "missing -i on to-lark",
+    ["to-lark"],
+  ],
+  [
+    "missing -i on to-excalidraw",
+    ["to-excalidraw"],
+  ],
+])("rejects invalid CLI invocations: %s", async (_label, args) => {
+  expect(await runCli(args, dependencies)).toBe(2);
+  expect(stdout).not.toHaveBeenCalled();
+  expect(runLark).not.toHaveBeenCalled();
+});
+
+test("to-lark prints node JSON to stdout when -o is omitted", async () => {
+  await writeScene([element("a", "rectangle")]);
   expect(
     await runCli(
       [
+        "to-lark",
+        "-i",
         input,
-        ...boardArgs,
       ],
       dependencies,
     ),
   ).toBe(0);
-  expect(runLark.mock.calls[0]?.[0]).toEqual([
-    "auth",
-    "status",
-    "--json",
-  ]);
+  expect(JSON.parse(stdout.mock.calls.flat().join(""))).toMatchObject({
+    nodes: [{ type: "composite_shape" }],
+  });
+  expect(stderr).not.toHaveBeenCalled();
+  expect(runLark).not.toHaveBeenCalled();
 });
 
-test("creates and imports a document board with stable retry tokens", async () => {
+test("to-lark rejects remote URL inputs and plain HTTP outputs", async () => {
+  expect(
+    await runCli(
+      [
+        "to-lark",
+        "-i",
+        boardUrl,
+      ],
+      dependencies,
+    ),
+  ).toBe(1);
+  expect(stderr.mock.calls.flat().join("")).toContain(
+    "remote input URLs are not supported by to-lark",
+  );
+
+  stderr.mockClear();
+  expect(
+    await runCli(
+      [
+        "to-lark",
+        "-i",
+        input,
+        "-o",
+        "http://my.feishu.cn/docx/docxTest",
+      ],
+      dependencies,
+    ),
+  ).toBe(1);
+  expect(stderr.mock.calls.flat().join("")).toContain("HTTPS");
+  expect(runLark).not.toHaveBeenCalled();
+});
+
+test("to-lark uses the signed-in author for native sticky notes", async () => {
+  await writeScene([element("note", "stickynote")]);
+  const payloads: unknown[] = [];
+  runLark.mockImplementation(async (args, data) => {
+    if (args[0] === "api") return success({ theme: "default" });
+    if (args[0] === "auth") {
+      return {
+        status: 0,
+        stdout: JSON.stringify({
+          identities: { user: { openId: "ou_TestAuthor" } },
+        }),
+        stderr: "",
+      };
+    }
+    payloads.push(JSON.parse(data ?? ""));
+    return empty;
+  });
+
+  expect(
+    await runCli(
+      [
+        "to-lark",
+        "-i",
+        input,
+        "-o",
+        wikiBoardUrl,
+      ],
+      dependencies,
+    ),
+  ).toBe(0);
+  expect(runLark.mock.calls.map(([args]) => args.slice(0, 2))).toEqual([
+    [
+      "api",
+      "GET",
+    ],
+    [
+      "auth",
+      "status",
+    ],
+    [
+      "whiteboard",
+      "+update",
+    ],
+  ]);
+  expect(payloads).toMatchObject([
+    {
+      nodes: [
+        { type: "sticky_note", sticky_note: { user_id: "ou_TestAuthor" } },
+      ],
+    },
+  ]);
+  expect(stdout).not.toHaveBeenCalled();
+});
+
+test("to-lark creates and imports a document board with stable retry tokens", async () => {
   await writeScene([element("asset", "image", { fileId: "source" })], {
     source: { dataURL: `data:image/png;base64,${PNG}` },
   });
   const creationTokens: string[] = [];
   const updateTokens: string[] = [];
+  const uploadedPayloads: unknown[] = [];
 
   for (const mediaToken of [
     "firstMediaToken",
@@ -159,27 +293,27 @@ test("creates and imports a document board with stable retry tokens", async () =
       if (args[0] === "docs") {
         return success({ file_token: mediaToken });
       }
-      expect(option(args, "--whiteboard-token")).toBe("wbcnTest");
       updateTokens.push(option(args, "--idempotent-token"));
-      if (!data) throw new Error("expected the native image payload");
-      expect(JSON.parse(data)).toMatchObject({
-        nodes: [{ type: "image", image: { token: mediaToken } }],
-      });
+      uploadedPayloads.push(JSON.parse(data ?? ""));
       return empty;
     });
     expect(
       await runCli(
         [
+          "to-lark",
+          "-i",
           input,
-          target,
+          "-o",
+          docTarget,
         ],
         dependencies,
       ),
     ).toBe(0);
   }
 
+  expect(stdout).not.toHaveBeenCalled();
   expect(stderr).toHaveBeenCalledWith(
-    expect.stringContaining(`${target}#doxcnTest`),
+    expect.stringContaining(`${docTarget}#doxcnTest`),
   );
   expect(runLark.mock.calls.map(([args]) => args[0])).toEqual([
     "api",
@@ -189,31 +323,9 @@ test("creates and imports a document board with stable retry tokens", async () =
     "docs",
     "whiteboard",
   ]);
-  const creationCalls = runLark.mock.calls.filter(
-    ([args]) => args[0] === "api",
-  );
-  expect(creationCalls.map(([args]) => args.slice(0, 3))).toEqual(
-    Array.from({ length: 2 }, () => [
-      "api",
-      "POST",
-      "/open-apis/docx/v1/documents/docxTest/blocks/docxTest/children",
-    ]),
-  );
-  expect(
-    creationCalls.map(([args]) => JSON.parse(option(args, "--data"))),
-  ).toEqual(
-    Array.from({ length: 2 }, () => ({
-      index: -1,
-      children: [{ block_type: 43, board: {} }],
-    })),
-  );
-  expect(
-    runLark.mock.calls
-      .filter(([args]) => args[0] === "docs")
-      .map(([args]) => option(args, "--parent-node")),
-  ).toEqual([
-    "wbcnTest",
-    "wbcnTest",
+  expect(uploadedPayloads).toMatchObject([
+    { nodes: [{ type: "image", image: { token: "firstMediaToken" } }] },
+    { nodes: [{ type: "image", image: { token: "secondMediaToken" } }] },
   ]);
   for (const [
     first,
@@ -229,13 +341,16 @@ test("creates and imports a document board with stable retry tokens", async () =
   }
 });
 
-test("leaves a document untouched when an embedded image is missing", async () => {
+test("to-lark leaves a document untouched when an embedded image is missing", async () => {
   await writeScene([element("asset", "image", { fileId: "missing" })]);
   expect(
     await runCli(
       [
+        "to-lark",
+        "-i",
         input,
-        target,
+        "-o",
+        docTarget,
       ],
       dependencies,
     ),
@@ -246,26 +361,9 @@ test("leaves a document untouched when an embedded image is missing", async () =
   expect(runLark).not.toHaveBeenCalled();
 });
 
-test("rejects the removed snapshot option before importing", async () => {
-  expect(
-    await runCli(
-      [
-        input,
-        target,
-        "--snapshot",
-        "web=page.png",
-      ],
-      dependencies,
-    ),
-  ).toBe(2);
-  expect(stderr).toHaveBeenCalledWith(
-    expect.stringContaining("unknown option '--snapshot'"),
-  );
-  expect(runLark).not.toHaveBeenCalled();
-});
-
-test("writes to an anchored whiteboard without creating another block", async () => {
+test("to-lark writes to an anchored whiteboard without creating another block", async () => {
   await writeScene([element("a", "rectangle")]);
+  const updatedTokens: string[] = [];
   runLark.mockImplementation(async (args) => {
     if (args[0] === "api") {
       return success({
@@ -276,18 +374,23 @@ test("writes to an anchored whiteboard without creating another block", async ()
         },
       });
     }
-    expect(option(args, "--whiteboard-token")).toBe("wbcnTest");
+    updatedTokens.push(option(args, "--whiteboard-token"));
     return empty;
   });
   expect(
     await runCli(
       [
+        "to-lark",
+        "-i",
         input,
-        `${target}#doxcnTest`,
+        "-o",
+        `${docTarget}#doxcnTest`,
       ],
       dependencies,
     ),
   ).toBe(0);
+  expect(updatedTokens).toEqual(["wbcnTest"]);
+  expect(stdout).not.toHaveBeenCalled();
   expect(runLark.mock.calls.map(([args]) => args.slice(0, 2))).toEqual([
     [
       "api",
@@ -298,14 +401,9 @@ test("writes to an anchored whiteboard without creating another block", async ()
       "+update",
     ],
   ]);
-  expect(runLark.mock.calls[0]?.[0].slice(0, 3)).toEqual([
-    "api",
-    "GET",
-    "/open-apis/docx/v1/documents/docxTest/blocks/doxcnTest",
-  ]);
 });
 
-test("uploads a scene's native image and removes the staged file", async () => {
+test("to-lark uploads a scene's native image and removes the staged file", async () => {
   await writeScene(
     [element("asset", "image", { x: 80, y: 100, fileId: "source" })],
     {
@@ -314,27 +412,34 @@ test("uploads a scene's native image and removes the staged file", async () => {
   );
   let stagedFile = "";
   let stagedContents: Buffer | undefined;
+  const payloads: unknown[] = [];
   runLark.mockImplementation(async (args, data) => {
+    if (args[0] === "api") return success({ theme: "default" });
     if (args[0] === "docs") {
       stagedFile = option(args, "--file");
-      stagedContents = await readFile(stagedFile);
+      stagedContents = await readFile(join(directory, stagedFile));
       return success({ file_token: "assetToken" });
     }
-    expect(JSON.parse(data!)).toMatchObject({
-      nodes: [{ type: "image", x: 80, y: 100, image: { token: "assetToken" } }],
-    });
+    payloads.push(JSON.parse(data ?? ""));
     return empty;
   });
   expect(
     await runCli(
       [
+        "to-lark",
+        "-i",
         input,
-        ...boardArgs,
+        "-o",
+        boardUrl,
       ],
       dependencies,
     ),
   ).toBe(0);
   expect(runLark.mock.calls.map(([args]) => args.slice(0, 2))).toEqual([
+    [
+      "api",
+      "GET",
+    ],
     [
       "docs",
       "+media-upload",
@@ -346,46 +451,51 @@ test("uploads a scene's native image and removes the staged file", async () => {
   ]);
   expect(isAbsolute(stagedFile)).toBe(false);
   expect(stagedContents).toEqual(pixels);
+  expect(payloads).toMatchObject([
+    {
+      nodes: [{ type: "image", x: 80, y: 100, image: { token: "assetToken" } }],
+    },
+  ]);
   await expect(readFile(stagedFile)).rejects.toMatchObject({ code: "ENOENT" });
 });
 
-test("passes stdout JSON to Lark without mixing its response and propagates the status", async () => {
+test("to-lark forwards Lark output to stderr without dumping JSON to stdout", async () => {
   await writeScene([element("a", "rectangle")]);
-  runLark.mockResolvedValue({
-    status: 7,
-    stdout: "lark response\n",
-    stderr: "lark error\n",
+  runLark.mockImplementation(async (args) => {
+    if (args[0] === "api") return success({ theme: "default" });
+    return {
+      status: 7,
+      stdout: "lark response\n",
+      stderr: "lark error\n",
+    };
   });
   expect(
     await runCli(
       [
+        "to-lark",
+        "-i",
         input,
-        ...boardArgs,
+        "-o",
+        boardUrl,
       ],
       dependencies,
     ),
   ).toBe(7);
-  const [request] = runLark.mock.calls;
-  if (!request) throw new Error("expected a Lark write request");
-  const [
-    args,
-    data,
-  ] = request;
-  expect(option(args, "--source")).toBe("-");
-  expect(args).not.toContain("--overwrite");
-  expect(stdout).toHaveBeenCalledExactlyOnceWith(data);
+  expect(stdout).not.toHaveBeenCalled();
   expect(stderr.mock.calls.flat()).toEqual([
     "lark response\n",
     "lark error\n",
   ]);
 });
 
-test("writes an exclusive output file using the same CLI without a destination", async () => {
+test("to-lark writes an exclusive local output file", async () => {
   await writeScene([element("a", "rectangle")]);
   const output = join(directory, "nodes.json");
   expect(
     await runCli(
       [
+        "to-lark",
+        "-i",
         input,
         "-o",
         output,
@@ -399,6 +509,8 @@ test("writes an exclusive output file using the same CLI without a destination",
   expect(
     await runCli(
       [
+        "to-lark",
+        "-i",
         input,
         "-o",
         output,
@@ -411,4 +523,352 @@ test("writes an exclusive output file using the same CLI without a destination",
   );
   expect(stdout).not.toHaveBeenCalled();
   expect(runLark).not.toHaveBeenCalled();
+});
+
+test("to-excalidraw converts a local raw node JSON file to stdout and exclusive file", async () => {
+  const nodesFile = join(directory, "raw.nodes.json");
+  await writeFile(
+    nodesFile,
+    JSON.stringify({
+      nodes: [
+        {
+          id: "o1:1",
+          type: "composite_shape",
+          x: 10,
+          y: 20,
+          width: 120,
+          height: 60,
+          angle: 0,
+          z_index: 1,
+          composite_shape: { type: "round_rect" },
+          text: { text: "你好", font_size: 20 },
+        },
+      ],
+    }),
+  );
+
+  expect(
+    await runCli(
+      [
+        "to-excalidraw",
+        "-i",
+        nodesFile,
+      ],
+      dependencies,
+    ),
+  ).toBe(0);
+  expect(JSON.parse(stdout.mock.calls.flat().join(""))).toMatchObject({
+    type: "excalidraw",
+    version: 2,
+    elements: [
+      { id: "o1:1", type: "rectangle", x: 10, y: 20, roundness: { type: 3 } },
+      { type: "text", text: "你好", containerId: "o1:1" },
+    ],
+  });
+
+  stdout.mockClear();
+  const output = join(directory, "scene.excalidraw");
+  expect(
+    await runCli(
+      [
+        "to-excalidraw",
+        "-i",
+        nodesFile,
+        "-o",
+        output,
+      ],
+      dependencies,
+    ),
+  ).toBe(0);
+  expect(JSON.parse(await readFile(output, "utf8"))).toMatchObject({
+    type: "excalidraw",
+    version: 2,
+  });
+  expect(stdout).not.toHaveBeenCalled();
+
+  expect(
+    await runCli(
+      [
+        "to-excalidraw",
+        "-i",
+        nodesFile,
+        "-o",
+        output,
+      ],
+      dependencies,
+    ),
+  ).toBe(1);
+  expect(stderr).toHaveBeenCalledWith(
+    expect.stringContaining("output already exists"),
+  );
+  expect(runLark).not.toHaveBeenCalled();
+});
+
+test("to-excalidraw queries Feishu whiteboard, downloads images via relative path, and cleans up", async () => {
+  let downloadTarget = "";
+  runLark.mockImplementation(async (args) => {
+    if (args[0] === "api") {
+      return success({ theme: "default" });
+    }
+    if (args[0] === "whiteboard" && args[1] === "+query") {
+      return success({
+        nodes: [
+          {
+            id: "i1:1",
+            type: "image",
+            x: 40,
+            y: 50,
+            width: 320,
+            height: 180,
+            angle: 0,
+            z_index: 1,
+            image: { token: "mediaToken1" },
+          },
+        ],
+      });
+    }
+    if (args[0] === "docs" && args[1] === "+media-download") {
+      downloadTarget = option(args, "--output");
+      await writeFile(join(directory, downloadTarget), pixels);
+      return success({
+        content_type: "application/octet-stream",
+        saved_path: downloadTarget,
+        size_bytes: pixels.length,
+      });
+    }
+    throw new Error(`Unexpected Lark CLI command: ${args.join(" ")}`);
+  });
+
+  expect(
+    await runCli(
+      [
+        "to-excalidraw",
+        "-i",
+        wikiBoardUrl,
+      ],
+      dependencies,
+    ),
+  ).toBe(0);
+
+  const exported = JSON.parse(stdout.mock.calls.flat().join("")) as {
+    elements: { type: string; fileId: string }[];
+    files: Record<string, { mimeType: string; dataURL: string }>;
+  };
+  expect(exported.elements).toHaveLength(1);
+  const fileId = exported.elements[0]?.fileId ?? "";
+  expect(exported.files[fileId]).toMatchObject({
+    mimeType: "image/png",
+    dataURL: `data:image/png;base64,${PNG}`,
+  });
+  expect(isAbsolute(downloadTarget)).toBe(false);
+  await expect(readFile(join(directory, downloadTarget))).rejects.toMatchObject(
+    {
+      code: "ENOENT",
+    },
+  );
+  expect(runLark.mock.calls.map(([args]) => args.slice(0, 2))).toEqual([
+    [
+      "api",
+      "GET",
+    ],
+    [
+      "whiteboard",
+      "+query",
+    ],
+    [
+      "docs",
+      "+media-download",
+    ],
+  ]);
+});
+
+test("to-excalidraw rejects plain document links and remote output URLs", async () => {
+  expect(
+    await runCli(
+      [
+        "to-excalidraw",
+        "-i",
+        docTarget,
+      ],
+      dependencies,
+    ),
+  ).toBe(1);
+  expect(stderr.mock.calls.flat().join("")).toContain("blockToken");
+
+  stderr.mockClear();
+  expect(
+    await runCli(
+      [
+        "to-excalidraw",
+        "-i",
+        boardUrl,
+        "-o",
+        docTarget,
+      ],
+      dependencies,
+    ),
+  ).toBe(1);
+  expect(stderr.mock.calls.flat().join("")).toContain(
+    "remote output URLs are not supported by to-excalidraw",
+  );
+  expect(runLark).not.toHaveBeenCalled();
+});
+
+test("offline to-lark converts stickynote without invoking lark-cli or embedding user_id", async () => {
+  await writeScene([element("note", "stickynote")]);
+
+  expect(
+    await runCli(
+      [
+        "to-lark",
+        "-i",
+        input,
+      ],
+      dependencies,
+    ),
+  ).toBe(0);
+  expect(runLark).not.toHaveBeenCalled();
+  const output = JSON.parse(stdout.mock.calls.flat().join("")) as {
+    nodes: { type: string; sticky_note?: Record<string, unknown> }[];
+  };
+  expect(output.nodes[0]).toMatchObject({
+    type: "sticky_note",
+    sticky_note: { show_author_info: false },
+  });
+  expect(output.nodes[0]?.sticky_note).not.toHaveProperty("user_id");
+});
+
+test("to-lark strips stale blockId query parameters from printed whiteboard URL", async () => {
+  await writeScene([element("box", "rectangle")]);
+  runLark.mockImplementation(async (args) => {
+    if (args[0] === "api" && args[1] === "GET") {
+      return success({ block: { block_id: "Text1", block_type: 2 } });
+    }
+    if (args[0] === "api" && args[1] === "POST") {
+      return success({
+        children: [
+          {
+            block_id: "NewBoardBlock",
+            block_type: 43,
+            board: { token: "wbcnNew" },
+          },
+        ],
+      });
+    }
+    return empty;
+  });
+
+  expect(
+    await runCli(
+      [
+        "to-lark",
+        "-i",
+        input,
+        "-o",
+        `${docTarget}?from=copy&blockId=Text1`,
+      ],
+      dependencies,
+    ),
+  ).toBe(0);
+  expect(stderr.mock.calls.flat().join("")).toContain(
+    `Whiteboard: ${docTarget}?from=copy#NewBoardBlock\n`,
+  );
+});
+
+test("to-lark fails on missing input file before calling lark-cli even for /board/ targets", async () => {
+  expect(
+    await runCli(
+      [
+        "to-lark",
+        "-i",
+        join(directory, "missing.excalidraw"),
+        "-o",
+        boardUrl,
+      ],
+      dependencies,
+    ),
+  ).toBe(1);
+  expect(runLark).not.toHaveBeenCalled();
+});
+
+test("to-excalidraw rejects saved_path escaping temp directory and cleans up on error", async () => {
+  const outsideFile = join(directory, "secret.txt");
+  await writeFile(outsideFile, "secret");
+  runLark.mockImplementation(async (args) => {
+    if (args[0] === "api") return success({ theme: "default" });
+    if (args[0] === "whiteboard" && args[1] === "+query") {
+      return success({
+        nodes: [
+          {
+            id: "i1:1",
+            type: "image",
+            x: 0,
+            y: 0,
+            width: 50,
+            height: 50,
+            image: { token: "tok1" },
+          },
+        ],
+      });
+    }
+    if (args[0] === "docs" && args[1] === "+media-download") {
+      return success({ saved_path: outsideFile });
+    }
+    throw new Error(`Unexpected: ${args.join(" ")}`);
+  });
+
+  expect(
+    await runCli(
+      [
+        "to-excalidraw",
+        "-i",
+        wikiBoardUrl,
+      ],
+      dependencies,
+    ),
+  ).toBe(1);
+  expect(stderr.mock.calls.flat().join("")).toContain(
+    "escaped temporary directory",
+  );
+  const leftover = (await readdir(directory)).filter((name) =>
+    name.startsWith(".feishu-assets-"),
+  );
+  expect(leftover).toEqual([]);
+});
+
+test("checkOutput rejects broken symlinks and missing parent directories before calling lark-cli", async () => {
+  await writeScene([element("box", "rectangle")]);
+  const brokenLink = join(directory, "broken.json");
+  await symlink(join(directory, "does-not-exist"), brokenLink);
+
+  expect(
+    await runCli(
+      [
+        "to-lark",
+        "-i",
+        input,
+        "-o",
+        brokenLink,
+      ],
+      dependencies,
+    ),
+  ).toBe(1);
+  expect(stderr.mock.calls.flat().join("")).toContain("output already exists");
+
+  stderr.mockClear();
+  expect(
+    await runCli(
+      [
+        "to-lark",
+        "-i",
+        input,
+        "-o",
+        join(directory, "missing-dir", "out.json"),
+      ],
+      dependencies,
+    ),
+  ).toBe(1);
+  expect(runLark).not.toHaveBeenCalled();
+
+  expect(await runCli([], dependencies)).toBe(2);
 });

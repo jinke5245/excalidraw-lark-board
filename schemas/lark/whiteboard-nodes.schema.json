@@ -1,0 +1,109 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://jinke5245.github.io/lark-excalidraw/schemas/lark/whiteboard-nodes.schema.json",
+  "title": "Feishu Whiteboard Nodes Payload",
+  "description": "Top-level payload for Feishu Board v1 create-nodes requests ({ nodes }) and query responses ({ ok, data: { nodes } }).",
+  "oneOf": [
+    {
+      "type": "object",
+      "properties": {
+        "nodes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/node"
+          }
+        },
+        "overwrite": {
+          "type": "boolean",
+          "description": "Whether to overwrite existing nodes on the whiteboard."
+        }
+      },
+      "required": [
+        "nodes"
+      ]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "ok": {
+          "type": "boolean"
+        },
+        "data": {
+          "type": "object",
+          "properties": {
+            "nodes": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/node"
+              }
+            }
+          },
+          "required": [
+            "nodes"
+          ]
+        }
+      },
+      "required": [
+        "data"
+      ]
+    }
+  ],
+  "$defs": {
+    "unmodeledNode": {
+      "type": "object",
+      "allOf": [
+        {
+          "$ref": "./common.schema.json#/$defs/baseNode"
+        }
+      ],
+      "properties": {
+        "type": {
+          "enum": [
+            "mind_map",
+            "table",
+            "table_uml",
+            "table_er",
+            "life_line",
+            "activation",
+            "combined_fragment"
+          ],
+          "description": "Official Board v1 node types not yet modeled in dedicated schema files."
+        }
+      }
+    },
+    "node": {
+      "oneOf": [
+        {
+          "$ref": "./composite_shape.schema.json"
+        },
+        {
+          "$ref": "./text_shape.schema.json"
+        },
+        {
+          "$ref": "./section.schema.json"
+        },
+        {
+          "$ref": "./connector.schema.json"
+        },
+        {
+          "$ref": "./sticky_note.schema.json"
+        },
+        {
+          "$ref": "./paint.schema.json"
+        },
+        {
+          "$ref": "./image.schema.json"
+        },
+        {
+          "$ref": "./svg.schema.json"
+        },
+        {
+          "$ref": "./group.schema.json"
+        },
+        {
+          "$ref": "#/$defs/unmodeledNode"
+        }
+      ]
+    }
+  }
+}

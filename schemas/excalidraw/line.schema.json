@@ -1,0 +1,67 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://jinke5245.github.io/lark-excalidraw/schemas/excalidraw/line.schema.json",
+  "title": "Excalidraw line Element",
+  "description": "Straight line, open polyline, or closed polygon (polygon: true).",
+  "type": "object",
+  "allOf": [
+    {
+      "$ref": "./common.schema.json#/$defs/geometricElement"
+    }
+  ],
+  "properties": {
+    "type": {
+      "const": "line"
+    },
+    "points": {
+      "type": "array",
+      "minItems": 2,
+      "description": "Path points relative to (x, y).",
+      "items": {
+        "$ref": "./common.schema.json#/$defs/point"
+      }
+    },
+    "lastCommittedPoint": {
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "$ref": "./common.schema.json#/$defs/point"
+        }
+      ]
+    },
+    "polygon": {
+      "type": "boolean"
+    },
+    "startBinding": {
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "$ref": "./common.schema.json#/$defs/binding"
+        }
+      ]
+    },
+    "endBinding": {
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "$ref": "./common.schema.json#/$defs/binding"
+        }
+      ]
+    },
+    "startArrowhead": {
+      "$ref": "./common.schema.json#/$defs/arrowhead"
+    },
+    "endArrowhead": {
+      "$ref": "./common.schema.json#/$defs/arrowhead"
+    }
+  },
+  "required": [
+    "points"
+  ]
+}

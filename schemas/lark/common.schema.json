@@ -1,0 +1,403 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://jinke5245.github.io/lark-excalidraw/schemas/lark/common.schema.json",
+  "title": "Feishu Whiteboard Common Definitions (Board v1)",
+  "description": "Shared geometry, style, text, rich-text, and attachment definitions for Feishu/Lark Board v1 native whiteboard nodes.",
+  "$defs": {
+    "hexColor": {
+      "type": "string",
+      "pattern": "^#[0-9a-fA-F]{6}$",
+      "description": "Six-digit RGB hexadecimal color string."
+    },
+    "coordinate": {
+      "type": "object",
+      "description": "2D coordinate in pixels.",
+      "properties": {
+        "x": { "type": "number" },
+        "y": { "type": "number" }
+      },
+      "required": [
+        "x",
+        "y"
+      ]
+    },
+    "normalizedCoordinate": {
+      "type": "object",
+      "description": "Normalized position inside a node bounding box (0..1).",
+      "properties": {
+        "x": { "type": "number", "minimum": 0, "maximum": 1 },
+        "y": { "type": "number", "minimum": 0, "maximum": 1 }
+      },
+      "required": [
+        "x",
+        "y"
+      ]
+    },
+    "colorType": {
+      "type": "integer",
+      "enum": [
+        0,
+        1
+      ],
+      "description": "0 = theme/default color, 1 = explicit custom hex color."
+    },
+    "borderWidth": {
+      "type": "string",
+      "enum": [
+        "extra_narrow",
+        "narrow",
+        "medium",
+        "bold"
+      ],
+      "description": "Feishu discrete border stroke widths."
+    },
+    "borderStyle": {
+      "type": "string",
+      "enum": [
+        "none",
+        "solid",
+        "dash",
+        "dot"
+      ],
+      "description": "Feishu border line styles: none (borderless), solid, dash (dashed), dot (dotted)."
+    },
+    "borderRadius": {
+      "type": "object",
+      "description": "Per-corner border radius in pixels.",
+      "properties": {
+        "top_left": { "type": "number", "minimum": 0 },
+        "top_right": { "type": "number", "minimum": 0 },
+        "bottom_left": { "type": "number", "minimum": 0 },
+        "bottom_right": { "type": "number", "minimum": 0 }
+      }
+    },
+    "horizontalAlign": {
+      "type": "string",
+      "enum": [
+        "left",
+        "center",
+        "right"
+      ]
+    },
+    "verticalAlign": {
+      "type": "string",
+      "enum": [
+        "top",
+        "mid",
+        "bottom"
+      ]
+    },
+    "fontWeight": {
+      "type": "string",
+      "enum": [
+        "regular",
+        "bold"
+      ]
+    },
+    "arrowStyle": {
+      "type": "string",
+      "enum": [
+        "none",
+        "line_arrow",
+        "triangle_arrow",
+        "empty_triangle_arrow",
+        "circle_arrow",
+        "empty_circle_arrow",
+        "diamond_arrow",
+        "empty_diamond_arrow",
+        "single_arrow",
+        "multi_arrow",
+        "exact_single_arrow",
+        "zero_or_multi_arrow",
+        "zero_or_single_arrow",
+        "single_or_multi_arrow",
+        "x_arrow"
+      ],
+      "description": "Arrowhead style at a connector endpoint."
+    },
+    "snapSide": {
+      "type": "string",
+      "enum": [
+        "auto",
+        "left",
+        "right",
+        "top",
+        "bottom"
+      ],
+      "description": "Side of the target node to which a connector endpoint snaps."
+    },
+    "attachment": {
+      "type": "object",
+      "description": "Binding from a connector endpoint to a target whiteboard node.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Target node ID."
+        },
+        "snap_to": { "$ref": "#/$defs/snapSide" },
+        "position": { "$ref": "#/$defs/normalizedCoordinate" }
+      },
+      "required": ["id"]
+    },
+    "richTextStyle": {
+      "type": "object",
+      "description": "Inline text style inside rich_text elements.",
+      "properties": {
+        "font_size": { "type": "number", "minimum": 1 },
+        "font_weight": { "$ref": "#/$defs/fontWeight" },
+        "italic": { "type": "boolean" },
+        "underline": { "type": "boolean" },
+        "line_through": { "type": "boolean" },
+        "text_color": { "$ref": "#/$defs/hexColor" },
+        "text_background_color": { "$ref": "#/$defs/hexColor" }
+      }
+    },
+    "richTextElement": {
+      "type": "object",
+      "description": "Inline element inside a Feishu rich_text paragraph.",
+      "properties": {
+        "element_type": { "type": "integer" },
+        "text_element": {
+          "type": "object",
+          "properties": {
+            "text": { "type": "string" },
+            "text_style": { "$ref": "#/$defs/richTextStyle" }
+          },
+          "required": ["text"]
+        },
+        "link_element": {
+          "type": "object",
+          "description": "Hyperlink run; Feishu Board v1 spells the URL field as 'herf'.",
+          "properties": {
+            "text": { "type": "string" },
+            "herf": { "type": "string" },
+            "text_style": { "$ref": "#/$defs/richTextStyle" }
+          },
+          "required": ["herf"]
+        },
+        "mention_user_element": {
+          "type": "object",
+          "properties": {
+            "user_id": { "type": "string" },
+            "text_style": { "$ref": "#/$defs/richTextStyle" }
+          },
+          "required": ["user_id"]
+        },
+        "mention_doc_element": {
+          "type": "object",
+          "properties": {
+            "doc_url": { "type": "string" },
+            "text_style": { "$ref": "#/$defs/richTextStyle" }
+          },
+          "required": ["doc_url"]
+        }
+      },
+      "required": ["element_type"]
+    },
+    "richText": {
+      "type": "object",
+      "description": "Structured rich-text paragraphs supported by Feishu Board v1.",
+      "properties": {
+        "paragraphs": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "elements": {
+                "type": "array",
+                "items": { "$ref": "#/$defs/richTextElement" }
+              },
+              "indent": { "type": "integer" },
+              "list_begin_index": { "type": "integer" },
+              "paragraph_type": { "type": "integer" },
+              "quote": { "type": "boolean" }
+            },
+            "required": ["paragraph_type"]
+          }
+        }
+      }
+    },
+    "boardText": {
+      "type": "object",
+      "description": "Text content and typography attached to a text_shape, composite_shape, sticky_note, svg, or connector caption.",
+      "properties": {
+        "text": { "type": "string" },
+        "font_size": { "type": "number", "minimum": 1 },
+        "font_weight": { "$ref": "#/$defs/fontWeight" },
+        "horizontal_align": { "$ref": "#/$defs/horizontalAlign" },
+        "vertical_align": { "$ref": "#/$defs/verticalAlign" },
+        "text_color": { "$ref": "#/$defs/hexColor" },
+        "text_color_type": { "$ref": "#/$defs/colorType" },
+        "theme_text_color_code": {
+          "type": "integer",
+          "description": "Theme palette code (-1 when unset)."
+        },
+        "text_background_color": { "$ref": "#/$defs/hexColor" },
+        "text_background_color_type": { "$ref": "#/$defs/colorType" },
+        "theme_text_background_color_code": { "type": "integer" },
+        "italic": { "type": "boolean" },
+        "underline": { "type": "boolean" },
+        "line_through": { "type": "boolean" },
+        "angle": { "type": "number" },
+        "rich_text": { "$ref": "#/$defs/richText" }
+      }
+    },
+    "shadow": {
+      "type": "object",
+      "description": "Outer or inner shadow style.",
+      "properties": {
+        "color": { "type": "string" },
+        "blur": { "type": "number" },
+        "offset_x": { "type": "number" },
+        "offset_y": { "type": "number" },
+        "opacity": { "type": "number" }
+      }
+    },
+    "fillGradient": {
+      "type": "object",
+      "description": "Linear or radial gradient fill configuration.",
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": [
+            "linear-gradient",
+            "radial-gradient"
+          ]
+        },
+        "handle_positions": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/coordinate" }
+        },
+        "stops": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "position": { "type": "number" },
+              "color": { "type": "string" }
+            }
+          }
+        }
+      }
+    },
+    "baseStyle": {
+      "type": "object",
+      "description": "Shared visual fill, border, gradient, and shadow properties on Feishu whiteboard nodes.",
+      "properties": {
+        "fill_color": { "$ref": "#/$defs/hexColor" },
+        "fill_opacity": { "type": "number", "minimum": 0, "maximum": 100 },
+        "fill_color_type": { "$ref": "#/$defs/colorType" },
+        "theme_fill_color_code": {
+          "type": "integer",
+          "description": "Feishu theme fill color index (-1 when unset)."
+        },
+        "border_opacity": { "type": "number", "minimum": 0, "maximum": 100 },
+        "border_color_type": { "$ref": "#/$defs/colorType" },
+        "theme_border_color_code": {
+          "type": "integer",
+          "description": "Feishu theme border color index (-1 when unset)."
+        },
+        "border_width": { "$ref": "#/$defs/borderWidth" },
+        "border_style": { "$ref": "#/$defs/borderStyle" },
+        "border_dasharrays": {
+          "type": "array",
+          "items": { "type": "number" },
+          "description": "Custom dash pattern lengths for dashed borders."
+        },
+        "border_radius": { "$ref": "#/$defs/borderRadius" },
+        "shadow": { "$ref": "#/$defs/shadow" },
+        "inner_shadow": { "$ref": "#/$defs/shadow" },
+        "fill_gradient": { "$ref": "#/$defs/fillGradient" }
+      }
+    },
+    "nodeStyle": {
+      "type": "object",
+      "description": "Visual fill, border, gradient, shadow, and flip properties on non-section Feishu whiteboard nodes.",
+      "allOf": [{ "$ref": "#/$defs/baseStyle" }],
+      "properties": {
+        "border_color": { "$ref": "#/$defs/hexColor" },
+        "h_flip": {
+          "type": "boolean",
+          "description": "Horizontal flip flag (supported on composite_shape and svg)."
+        },
+        "v_flip": {
+          "type": "boolean",
+          "description": "Vertical flip flag (supported on composite_shape and svg)."
+        }
+      }
+    },
+    "sectionStyle": {
+      "type": "object",
+      "description": "Section styling. Feishu POST /nodes rejects border_color on section nodes (API error 2890002), and container sections do not support h_flip or v_flip.",
+      "allOf": [{ "$ref": "#/$defs/baseStyle" }],
+      "not": {
+        "anyOf": [
+          { "required": ["border_color"] },
+          { "required": ["h_flip"] },
+          { "required": ["v_flip"] }
+        ]
+      }
+    },
+    "baseNode": {
+      "type": "object",
+      "description": "Common fields shared by all Feishu Board v1 whiteboard nodes.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Unique node identifier within the whiteboard."
+        },
+        "type": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Whiteboard node discriminator."
+        },
+        "parent_id": {
+          "type": "string",
+          "description": "Parent container node ID; omitted or empty string for canvas root nodes."
+        },
+        "children": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 },
+          "readOnly": true,
+          "description": "Child node IDs returned by GET /nodes on container nodes."
+        },
+        "x": {
+          "type": "number",
+          "description": "Horizontal position in pixels (relative to parent_id when inside a container)."
+        },
+        "y": {
+          "type": "number",
+          "description": "Vertical position in pixels (relative to parent_id when inside a container)."
+        },
+        "width": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Bounding box width in pixels."
+        },
+        "height": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Bounding box height in pixels."
+        },
+        "angle": {
+          "type": "number",
+          "description": "Clockwise rotation in degrees."
+        },
+        "z_index": {
+          "type": "integer",
+          "description": "Sibling stacking order (scoped per parent container in GET responses)."
+        },
+        "locked": {
+          "type": "boolean",
+          "description": "Whether the node is locked against editing in Feishu Whiteboard."
+        }
+      },
+      "required": [
+        "id",
+        "type"
+      ]
+    }
+  }
+}

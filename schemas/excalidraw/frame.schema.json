@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://jinke5245.github.io/lark-excalidraw/schemas/excalidraw/frame.schema.json",
+  "title": "Excalidraw frame Element",
+  "description": "Named canvas container frame. Child elements reference this element via frameId while retaining absolute canvas coordinates.",
+  "type": "object",
+  "allOf": [
+    {
+      "$ref": "./common.schema.json#/$defs/geometricElement"
+    }
+  ],
+  "properties": {
+    "type": {
+      "const": "frame"
+    },
+    "name": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "Frame label rendered above top-left; empty string renders blank, null falls back to default 'Frame'."
+    }
+  }
+}
